@@ -366,12 +366,14 @@ theme
   accent.text    = light-dark(#006B66, #20E0CC)  pair=surface.page
 
   // Superficies, bordes y tipografía
-  surface.page   = light-dark(#F0F5F5, #080D0E)
-  surface.card   = light-dark(#FAFDFD, #101719)
-  surface.bar    = light-dark(#E5EFEF, #0C1214)
-  line.hairline  = light-dark(#C4D6D6, #1E2B2E)
-  text.primary   = light-dark(#0A1416, #E1F0EF)  pair=surface.page
-  text.muted     = light-dark(#455B5E, #829C9E)  pair=surface.page
+  surface.page    = light-dark(#F0F5F5, #080D0E)
+  surface.card    = light-dark(#FAFDFD, #101719)
+  surface.bar     = light-dark(#E5EFEF, #0C1214)
+  surface.sidebar = light-dark(#E5EFEF, #0B1012)
+  line.hairline   = light-dark(#C4D6D6, #1E2B2E)
+  border.checkbox = light-dark(#526B6E, #567073)
+  text.primary    = light-dark(#0A1416, #E1F0EF)  pair=surface.page
+  text.muted      = light-dark(#455B5E, #829C9E)  pair=surface.page
 
   // Estados semánticos
   status.overdue = light-dark(#B8252A, #FF6B6B)  pair=surface.page
