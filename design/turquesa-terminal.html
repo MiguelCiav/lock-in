@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lock-in — Turquesa Terminal (DESIGN.md)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --font: "JetBrains Mono", ui-monospace, monospace;
+    --r-xs: 2px; --r-sm: 2px; --r-md: 2px; --r-lg: 4px; --r-none: 0px;
+    --stroke: 1.6; --cap: square; --join: miter;
+  }
+
+  /* ---------- Tema Oscuro (predeterminado) ---------- */
+  body[data-mode="dark"] {
+    --bg: #080D0E;
+    --surface: #101719;
+    --surface-2: #0C1214;
+    --side-bg: #0B1012;
+    --text: #E1F0EF;
+    --muted: #829C9E;
+    --line: #1E2B2E;
+    --accent-native: #007872;
+    --on-accent-native: #FFFFFF;
+    --brand: #20E0CC;
+    --on-brand: #071012;
+    --accent-text: #20E0CC;
+    --sel-bg: #20E0CC;
+    --sel-ink: #071012;
+    --danger: #FF6B6B;
+    --warn: #F5B841;
+    --check-border: #567073;
+    --pill-bg: transparent;
+    --pill-ink: #829C9E;
+    --focus-bg: #080D0E;
+    --focus-ink: #E1F0EF;
+    --focus-track: #1E2B2E;
+    --focus-fill: #20E0CC;
+    --snack-bg: #20E0CC;
+    --snack-ink: #071012;
+    --snack-action: #071012;
+    --win-shadow: 0 14px 38px rgba(0,0,0,.55);
+  }
+
+  /* ---------- Tema Claro ---------- */
+  body[data-mode="light"] {
+    --bg: #F0F5F5;
+    --surface: #FAFDFD;
+    --surface-2: #E5EFEF;
+    --side-bg: #E5EFEF;
+    --text: #0A1416;
+    --muted: #455B5E;
+    --line: #C4D6D6;
+    --accent-native: #006B66;
+    --on-accent-native: #FFFFFF;
+    --brand: #0A1416;
+    --on-brand: #20E0CC;
+    --accent-text: #006B66;
+    --sel-bg: #0A1416;
+    --sel-ink: #20E0CC;
+    --danger: #B8252A;
+    --warn: #855100;
+    --check-border: #526B6E;
+    --pill-bg: transparent;
+    --pill-ink: #455B5E;
+    --focus-bg: #FAFDFD;
+    --focus-ink: #0A1416;
+    --focus-track: #D4E4E4;
+    --focus-fill: #006B66;
+    --snack-bg: #0A1416;
+    --snack-ink: #F0F5F5;
+    --snack-action: #20E0CC;
+    --win-shadow: 0 10px 28px rgba(10,20,22,.14);
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    font-feature-settings: "tnum" 1;
+    transition: background .15s ease-out, color .15s ease-out;
+  }
+
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  /* ---------- Cabecera ---------- */
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
+  .eyebrow { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
+  h1 { font-size: 2rem; font-weight: 700; margin: 6px 0 8px; letter-spacing: -.01em; text-transform: lowercase; }
+  h1::after { content: "_"; color: var(--accent-text); }
+  .tagline { margin: 0; color: var(--muted); max-width: 720px; font-size: .88rem; }
+
+  .mode-toggle { display: flex; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--surface); }
+  .mode-toggle button { font: inherit; font-size: .8rem; border: 0; background: transparent; color: var(--muted); padding: 8px 16px; cursor: pointer; text-transform: lowercase; }
+  .mode-toggle button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); font-weight: 700; }
+
+  h2.sec { font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); margin: 40px 0 14px; font-weight: 700; }
+  h2.sec::before { content: "// "; color: var(--muted); }
+
+  /* ---------- Reglas rápidas ---------- */
+  .traits { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 22px; }
+  .trait { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; font-size: .82rem; }
+  .trait b { display: block; color: var(--accent-text); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+  .trait p { margin: 0; color: var(--text); }
+
+  /* ---------- Swatches ---------- */
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sw { width: 132px; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--surface); font-size: .72rem; }
+  .sw i { display: block; height: 48px; border-bottom: 1px solid var(--line); }
+  .sw span { display: block; padding: 7px 8px; line-height: 1.35; }
+  .sw small { color: var(--muted); font-size: .68rem; }
+
+  /* ---------- Espécimen tipográfico ---------- */
+  .specimen { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .specimen > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 14px; }
+  .specimen small { display: block; color: var(--muted); font-size: .68rem; letter-spacing: .08em; margin-bottom: 6px; }
+
+  /* ---------- Maquetas Linux + Android ---------- */
+  .mocks { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .mock-label { font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .ico { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: var(--stroke); stroke-linecap: var(--cap); stroke-linejoin: var(--join); }
+  .ico.sm { width: 13px; height: 13px; }
+
+  /* Escritorio Linux */
+  .win { width: 780px; max-width: 100%; height: 660px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; box-shadow: var(--win-shadow); }
+  .win-bar { height: 36px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: .78rem; color: var(--muted); }
+  .win-bar .dots { display: flex; gap: 8px; }
+  .win-bar .dots i { width: 12px; height: 12px; border: 1px solid var(--line); display: block; }
+  .win-body { flex: 1; display: flex; min-height: 0; }
+  .side { width: 236px; flex: none; background: var(--side-bg); border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; font-size: .82rem; }
+  .side .row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-sm); }
+  .side .row .count { margin-left: auto; color: var(--muted); font-size: .74rem; }
+  .side .row.active { background: var(--sel-bg); color: var(--sel-ink); font-weight: 700; }
+  .side .row.active .count { color: inherit; }
+  .side .group { margin: 14px 10px 4px; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .side .dot { width: 9px; height: 9px; border-radius: 0; flex: none; }
+  .side .new { margin-top: auto; color: var(--accent-text); font-weight: 500; }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  .main-head { display: flex; align-items: center; gap: 12px; padding: 18px 24px 6px; }
+  .app-title { margin: 0; font-weight: 700; font-size: 1.55rem; letter-spacing: -.01em; text-transform: lowercase; }
+  .app-title::after { content: "_"; color: var(--accent-text); }
+  .main-head .sub { color: var(--muted); font-size: .74rem; }
+  .main-head .tools { margin-left: auto; display: flex; gap: 6px; }
+  .icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--muted); border: 1px solid transparent; }
+  .icon-btn:hover { border-color: var(--line); color: var(--text); }
+
+  .focus { margin: 10px 24px 6px; padding: 13px 15px; background: var(--focus-bg); color: var(--focus-ink); border-radius: var(--r-md); border: 1px solid var(--accent-text); display: flex; align-items: center; gap: 16px; font-size: .82rem; }
+  .focus .big { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+  .focus .lbl { margin-bottom: 8px; }
+  .segs { display: flex; gap: 4px; }
+  .segs i { flex: 1; height: 10px; background: var(--focus-track); border-radius: 1px; }
+  .segs i.on { background: var(--focus-fill); }
+
+  .chips { display: flex; gap: 6px; padding: 6px 24px 8px; flex-wrap: wrap; }
+  .chip { font-size: .72rem; padding: 3px 9px; border-radius: var(--r-none); border: 1px solid var(--line); color: var(--muted); }
+  .chip.on { background: var(--sel-bg); color: var(--sel-ink); border-color: transparent; font-weight: 700; }
+
+  .tasks { padding: 0 12px 16px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .tasks::-webkit-scrollbar { width: 6px; }
+  .tasks::-webkit-scrollbar-track { background: transparent; }
+  .tasks::-webkit-scrollbar-thumb { background: var(--line); }
+  .heading { margin: 12px 12px 4px; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .heading::before { content: "// "; }
+  .heading.overdue { color: var(--danger); }
+
+  .task { display: flex; align-items: flex-start; gap: 12px; padding: 8px 12px; }
+  .win .task + .task { border-top: 1px solid var(--line); }
+  .phone .task { padding: 8px 16px; }
+
+  .check { width: 18px; height: 18px; border: 2px solid var(--check-border); border-radius: 0; flex: none; margin-top: 2px; display: grid; place-items: center; }
+  .check.done { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+  .check.canceled { border-color: var(--muted); color: var(--muted); }
+  .check.paused { border-color: var(--warn); color: var(--warn); }
+  .check.waiting { border-style: dashed; border-color: var(--muted); color: var(--muted); }
+  .check svg { width: 11px; height: 11px; stroke-width: 2.8; }
+
+  .task .t { flex: 1; min-width: 0; }
+  .task .tt { font-size: .84rem; font-weight: 400; }
+  .task.is-done .tt, .task.is-canceled .tt { color: var(--muted); text-decoration: line-through; }
+  .task.is-waiting .tt { color: var(--muted); }
+
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: .7rem; color: var(--muted); align-items: center; }
+  .meta span { display: inline-flex; align-items: center; gap: 4px; }
+  .meta .late { color: var(--danger); }
+  .meta .dl { color: var(--warn); }
+  .pill { padding: 1px 6px; border: 1px solid var(--line); color: var(--pill-ink); font-size: .66rem; }
+  .pill::before { content: "#"; }
+  .ring { width: 16px; height: 16px; flex: none; }
+  .ring circle { fill: none; stroke-width: 3; }
+  .ring .trk { stroke: var(--line); }
+  .ring .val { stroke: var(--accent-text); stroke-linecap: butt; }
+
+  .fab { position: absolute; right: 20px; bottom: 20px; width: 52px; height: 52px; border-radius: var(--r-sm); background: var(--brand); color: var(--on-brand); display: grid; place-items: center; }
+  .fab .ico { width: 22px; height: 22px; stroke-width: 2.4; }
+
+  /* Teléfono Android */
+  .phone { width: 360px; height: 760px; border-radius: 32px; border: 10px solid #040708; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; position: relative; box-shadow: var(--win-shadow); }
+  .status { height: 28px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-size: .7rem; color: var(--muted); }
+  .appbar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 0 16px; }
+  .appbar .app-title { flex: 1; font-size: 1.5rem; }
+  .phone .focus { margin: 10px 16px 4px; }
+  .phone .chips { padding: 6px 16px 4px; }
+  .phone .tasks { flex: 1; padding: 0 0 96px; }
+  .phone .heading { margin: 12px 16px 2px; }
+  .phone .fab { right: 16px; bottom: 92px; }
+  .navbar { height: 78px; flex: none; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 10px; background: var(--surface-2); border-top: 1px solid var(--line); font-size: .68rem; }
+  .navbar > div { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); }
+  .navbar .ind { width: 54px; height: 28px; border-radius: var(--r-sm); display: grid; place-items: center; }
+  .navbar .on { color: var(--text); font-weight: 700; }
+  .navbar .on .ind { background: var(--sel-bg); color: var(--sel-ink); }
+  .snack { position: absolute; left: 12px; right: 12px; bottom: 158px; background: var(--snack-bg); color: var(--snack-ink); border-radius: var(--r-sm); padding: 11px 14px; font-size: .78rem; display: flex; justify-content: space-between; align-items: center; }
+  .snack b { color: var(--snack-action); font-weight: 700; letter-spacing: .06em; text-transform: lowercase; }
+
+  /* ---------- Sticker Sheet de Componentes ---------- */
+  .kit { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .kit-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 18px; }
+  .kit-box h3 { margin: 0 0 12px; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .row-demo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+  .btn { font: inherit; font-size: .8rem; padding: 9px 14px; border-radius: var(--r-sm); border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-transform: lowercase; }
+  .btn-native { background: var(--accent-native); color: var(--on-accent-native); font-weight: 700; }
+  .btn-brand { background: var(--brand); color: var(--on-brand); font-weight: 700; }
+  .btn-sec { background: transparent; color: var(--text); border-color: var(--line); }
+  .btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+
+  .states-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; font-size: .74rem; }
+  .state-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); background: var(--bg); }
+
+  .sheet { background: var(--bg); border: 1px solid var(--line); border-top: 2px solid var(--accent-text); padding: 14px; font-size: .8rem; }
+  .sheet-input { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; padding: 4px 0 8px; outline: none; }
+  .sheet-notes { font-size: .74rem; color: var(--muted); margin: 8px 0 10px; }
+  .sheet-sub { display: flex; align-items: center; gap: 8px; font-size: .74rem; padding: 4px 0; }
+  .sheet-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
+  .sheet-bar .save { margin-left: auto; }
+
+  .action-bar { background: var(--surface-2); border: 1px solid var(--accent-text); padding: 10px 12px; display: flex; align-items: center; gap: 10px; font-size: .76rem; }
+  .action-bar .badge { background: var(--sel-bg); color: var(--sel-ink); padding: 2px 7px; font-weight: 700; }
+  .action-bar .acts { margin-left: auto; display: flex; gap: 10px; color: var(--text); }
+
+  .empty { text-align: center; padding: 22px 14px; border: 1px dashed var(--line); background: var(--bg); }
+  .empty .sym { font-size: 1.4rem; color: var(--accent-text); margin-bottom: 6px; }
+  .empty p { margin: 0 0 12px; font-size: .76rem; color: var(--muted); }
+
+  /* ---------- Bloque app.forma ---------- */
+  pre.code { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px 18px; overflow: auto; font-size: .76rem; line-height: 1.65; }
+  .c { color: var(--muted); }
+</style>
+</head>
+<body data-mode="dark">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/></symbol>
+  <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-upcoming" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-logbook" viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="m9 11 2 2 4-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v10H3z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">lock-in · DESIGN.md · estilo seleccionado</div>
+      <h1>turquesa terminal</h1>
+      <p class="tagline">Estética exacta de la Variante B (JetBrains Mono integral, esquinas de 2 px, casillas a 90°, prefijos <code>//</code>, cursor <code>_</code> y barra segmentada) calibrada en turquesa fósforo <code>#20E0CC</code> y acento nativo <code>#006B66 / #007872</code> para armonizar con Material 3 en Android y el host pintado de Linux.</p>
+    </div>
+    <div class="mode-toggle" role="group" aria-label="Tema">
+      <button type="button" aria-pressed="false" data-m="light">claro</button>
+      <button type="button" aria-pressed="true" data-m="dark">oscuro</button>
+    </div>
+  </header>
+
+  <div class="traits">
+    <div class="trait"><b>armonía android m3</b><p>A diferencia del ámbar o el lima, la semilla turquesa oscura (<code>#006B66</code> / <code>#007872</code>) genera un esquema Material 3 en la misma familia cromática que la marca, y mantiene ≥ 5.3:1 contra texto blanco en botones rellenos.</p></div>
+    <div class="trait"><b>consistencia linux</b><p>Una sola fuente empaquetada (<code>JetBrains Mono</code>) garantiza la misma apariencia en cualquier distro. Las filas en escritorio llevan separador de 1 px; en Android no llevan separador.</p></div>
+    <div class="trait"><b>accesibilidad exact</b><p>El prefijo <code>//</code> y el cursor <code>_</code> se marcan con <code>aria-hidden=true</code> para no ensuciar el lector de pantalla (<code>tree --ax</code>). Todos los textos superan WCAG AA (5.3:1 a 18.2:1).</p></div>
+  </div>
+
+  <h2 class="sec">paleta de colores</h2>
+  <div class="swatches" id="swatches"></div>
+
+  <h2 class="sec">tipografía (100% jetbrains mono)</h2>
+  <div class="specimen">
+    <div><small>headline-lg · 700 · 1.6rem · lowercase</small><span style="font-size:1.6rem;font-weight:700">hoy<span style="color:var(--accent-text)">_</span></span></div>
+    <div><small>body-md · 400 · 0.9375rem · lh 1.55</small><span style="font-size:.9375rem">revisar PR de lock-in antes del standup</span></div>
+    <div><small>label-sm · 700 · 0.75rem · tracking 0.1em</small><span style="font-size:.75rem;font-weight:700;letter-spacing:.1em;color:var(--muted)">// VENCIDAS · #universidad · 10:00</span></div>
+  </div>
+
+  <h2 class="sec">vista hoy_ · linux y android</h2>
+  <div class="mocks" id="mocks"></div>
+
+  <h2 class="sec">componentes del sistema (sticker sheet)</h2>
+  <div class="kit">
+
+    <!-- COMPONENT: button-primary -->
+    <div class="kit-box" id="button-primary">
+      <h3>botones (nativo vs marca)</h3>
+      <div class="row-demo">
+        <button type="button" class="btn btn-native">guardar (nativo m3)</button>
+        <button type="button" class="btn btn-brand">+ nueva tarea</button>
+        <button type="button" class="btn btn-sec">cancelar</button>
+        <button type="button" class="btn btn-danger">eliminar</button>
+      </div>
+    </div>
+
+    <!-- COMPONENT: task-checkboxes -->
+    <div class="kit-box" id="task-checkboxes">
+      <h3>5 estados de casilla (lock-in)</h3>
+      <div class="states-list">
+        <div class="state-item"><span class="check"></span>pending</div>
+        <div class="state-item"><span class="check done"><svg class="ico"><use href="#i-check"/></svg></span>completed</div>
+        <div class="state-item"><span class="check canceled"><svg class="ico"><use href="#i-x"/></svg></span>canceled</div>
+        <div class="state-item"><span class="check paused"><svg class="ico"><use href="#i-pause"/></svg></span>paused</div>
+        <div class="state-item"><span class="check waiting"><svg class="ico"><use href="#i-clock"/></svg></span>waiting</div>
+      </div>
+    </div>
+
+    <!-- COMPONENT: focus-card -->
+    <div class="kit-box" id="focus-card">
+      <h3>tarjeta de enfoque segmentada</h3>
+      <div class="focus" style="margin:0">
+        <span class="big">2/5</span>
+        <div style="flex:1">
+          <div class="lbl">3 restantes para cerrar el día</div>
+          <div class="segs"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPONENT: chip-filter -->
+    <div class="kit-box" id="chip-filter">
+      <h3>chips de etiquetas y lista padre</h3>
+      <div class="row-demo">
+        <span class="chip on">#foco</span>
+        <span class="chip">#rápido</span>
+        <span class="chip">#casa</span>
+        <span class="pill">universidad</span>
+        <span class="pill">trabajo</span>
+      </div>
+    </div>
+
+    <!-- COMPONENT: task-editor-sheet -->
+    <div class="kit-box" id="task-editor-sheet">
+      <h3>editor de tareas (bottom sheet · batch entry)</h3>
+      <div class="sheet">
+        <input class="sheet-input" value="preparar demo de lock-in en linux" aria-label="Título de tarea" readonly>
+        <div class="sheet-notes">// notas: verificar contraste en android 14 y wayland</div>
+        <div class="sheet-sub"><span class="check done" style="width:14px;height:14px"><svg class="ico"><use href="#i-check"/></svg></span><span style="text-decoration:line-through;color:var(--muted)">definir paleta turquesa</span></div>
+        <div class="sheet-sub"><span class="check" style="width:14px;height:14px"></span><span>generar app.forma</span></div>
+        <div class="sheet-bar">
+          <span class="pill">trabajo</span>
+          <span class="chip on">hoy 10:00</span>
+          <span class="chip">diaria</span>
+          <span class="chip">#foco</span>
+          <button type="button" class="btn btn-native save" style="padding:5px 10px;font-size:.74rem">guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPONENT: action-toolbar -->
+    <div class="kit-box" id="action-toolbar">
+      <h3>barra flotante (selección múltiple)</h3>
+      <div class="action-bar">
+        <span class="badge">2</span>
+        <span>seleccionadas</span>
+        <div class="acts">
+          <svg class="ico"><use href="#i-today"/></svg>
+          <svg class="ico"><use href="#i-upcoming"/></svg>
+          <svg class="ico"><use href="#i-folder"/></svg>
+          <svg class="ico" style="color:var(--danger)"><use href="#i-trash"/></svg>
+          <svg class="ico"><use href="#i-more"/></svg>
+        </div>
+      </div>
+      <div class="empty" id="empty-state" style="margin-top:14px">
+        <!-- COMPONENT: empty-state -->
+        <div class="sym">[ ]</div>
+        <p>bandeja vacía · pulsa + para capturar una tarea</p>
+        <button type="button" class="btn btn-brand" style="padding:6px 12px;font-size:.74rem">+ nueva tarea</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">mapeo directo a app.forma (exact)</h2>
+  <pre class="code">forma brand
+
+theme
+  <span class="c">// controles nativos + semilla Material 3 en Android (≥ 5.3:1 contra #FFFFFF)</span>
+  AccentColor    = light-dark(#006B66, #007872)
+
+  <span class="c">// turquesa fósforo de marca (solo piezas propias: FAB, selección, foco, done)</span>
+  brand.fill     = light-dark(#0A1416, #20E0CC)
+  ink.on-brand   = light-dark(#20E0CC, #071012)  pair=brand.fill
+  accent.text    = light-dark(#006B66, #20E0CC)  pair=surface.page
+
+  <span class="c">// superficies y tipografía</span>
+  surface.page   = light-dark(#F0F5F5, #080D0E)
+  surface.card   = light-dark(#FAFDFD, #101719)
+  surface.bar    = light-dark(#E5EFEF, #0C1214)
+  line.hairline  = light-dark(#C4D6D6, #1E2B2E)
+  text.primary   = light-dark(#0A1416, #E1F0EF)  pair=surface.page
+  text.muted     = light-dark(#455B5E, #829C9E)  pair=surface.page
+
+  <span class="c">// semánticos</span>
+  status.overdue = light-dark(#B8252A, #FF6B6B)  pair=surface.page
+  status.warn    = light-dark(#855100, #F5B841)  pair=surface.page
+
+  <span class="c">// familia única empaquetada</span>
+  family.mono    = "JetBrains Mono", monospace</pre>
+</div>
+
+<script>
+const ico = (id, cls = '') => `<svg class="ico ${cls}"><use href="#i-${id}"/></svg>`;
+const ring = (p) => {
+  const c = 2 * Math.PI * 6;
+  return `<svg class="ring" viewBox="0 0 16 16"><circle class="trk" cx="8" cy="8" r="6"/><circle class="val" cx="8" cy="8" r="6" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 8 8)"/></svg>`;
+};
+
+const focusHtml = `
+  <div class="focus">
+    <span class="big">2/5</span>
+    <div style="flex:1">
+      <div class="lbl">3 restantes para cerrar el día</div>
+      <div class="segs"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    </div>
+  </div>`;
+
+const chipsHtml = `<div class="chips"><span class="chip on">#foco</span><span class="chip">#rápido</span><span class="chip">#casa</span></div>`;
+
+const tasksHtml = `
+  <div class="heading overdue">vencidas</div>
+  <div class="task"><span class="check"></span><div class="t">
+    <div class="tt">entregar informe de minería de datos</div>
+    <div class="meta"><span class="late">lun 30 nov</span><span class="pill">universidad</span><span class="dl">${ico('flag','sm')} hace 4 días</span></div>
+  </div></div>
+  <div class="heading">hoy</div>
+  <div class="task"><span class="check"></span><div class="t">
+    <div class="tt">revisar PR de lock-in antes del standup</div>
+    <div class="meta"><span>${ico('bell','sm')} 10:00</span><span class="pill">trabajo</span><span>${ring(.4)} 2/5</span></div>
+  </div></div>
+  <div class="task"><span class="check"></span><div class="t">
+    <div class="tt">correr 5 km</div>
+    <div class="meta"><span>${ico('repeat','sm')} diaria</span><span class="pill">hábitos</span></div>
+  </div></div>
+  <div class="task"><span class="check paused">${ico('pause')}</span><div class="t">
+    <div class="tt">respaldo semanal de servidor</div>
+    <div class="meta"><span>${ico('repeat','sm')} pausada</span><span class="pill">infra</span></div>
+  </div></div>
+  <div class="task"><span class="check"></span><div class="t">
+    <div class="tt">comprar café y avena</div>
+    <div class="meta"><span class="pill">personal</span><span>${ico('note','sm')}</span></div>
+  </div></div>
+  <div class="task is-done"><span class="check done">${ico('check')}</span><div class="t">
+    <div class="tt">leer 20 páginas</div>
+    <div class="meta"><span class="pill">hábitos</span></div>
+  </div></div>`;
+
+const desktopHtml = `<div><p class="mock-label">escritorio linux · 780 px</p>
+<div class="win">
+  <div class="win-bar"><span>lock-in</span><span class="dots"><i></i><i></i><i></i></span></div>
+  <div class="win-body">
+    <aside class="side">
+      <div class="row">${ico('inbox')} bandeja <span class="count">3</span></div>
+      <div class="row active">${ico('today')} hoy <span class="count">5</span></div>
+      <div class="row">${ico('upcoming')} próximo <span class="count">12</span></div>
+      <div class="row">${ico('logbook')} registro</div>
+      <div class="group">${ico('chev','sm')} universidad</div>
+      <div class="row"><i class="dot" style="background:#E91E63"></i> minería de datos <span class="count">4</span></div>
+      <div class="row"><i class="dot" style="background:#20E0CC"></i> tesis <span class="count">2</span></div>
+      <div class="group">listas</div>
+      <div class="row"><i class="dot" style="background:#F5B841"></i> personal <span class="count">6</span></div>
+      <div class="row"><i class="dot" style="background:#7E57C2"></i> trabajo <span class="count">3</span></div>
+      <div class="row"><i class="dot" style="background:#66BB6A"></i> hábitos <span class="count">2</span></div>
+      <div class="row new">${ico('plus')} nueva…</div>
+    </aside>
+    <div class="main">
+      <div class="main-head"><h3 class="app-title">hoy</h3><span class="sub">vie 04.12 · 5 pend.</span>
+        <div class="tools"><span class="icon-btn">${ico('search')}</span><span class="icon-btn">${ico('more')}</span></div></div>
+      ${focusHtml}${chipsHtml}
+      <div class="tasks">${tasksHtml}</div>
+      <div class="fab" aria-label="nueva tarea">${ico('plus')}</div>
+    </div>
+  </div>
+</div></div>`;
+
+const phoneHtml = `<div><p class="mock-label">android · 360 dp</p>
+<div class="phone">
+  <div class="status"><span>09:41</span><span>5G 87%</span></div>
+  <div class="appbar"><h3 class="app-title">hoy</h3><span class="icon-btn">${ico('search')}</span><span class="icon-btn">${ico('more')}</span></div>
+  ${focusHtml}${chipsHtml}
+  <div class="tasks">${tasksHtml}</div>
+  <div class="snack"><span>tarea completada</span><b>ver</b></div>
+  <div class="fab" aria-label="nueva tarea">${ico('plus')}</div>
+  <div class="navbar">
+    <div><span class="ind">${ico('inbox')}</span>bandeja</div>
+    <div class="on"><span class="ind">${ico('today')}</span>hoy</div>
+    <div><span class="ind">${ico('upcoming')}</span>próximo</div>
+    <div><span class="ind">${ico('menu')}</span>listas</div>
+  </div>
+</div></div>`;
+
+document.getElementById('mocks').innerHTML = desktopHtml + phoneHtml;
+
+const swatchDefs = [
+  ['--brand','brand.fill'],
+  ['--on-brand','ink.on-brand'],
+  ['--accent-native','AccentColor'],
+  ['--accent-text','accent.text'],
+  ['--bg','surface.page'],
+  ['--surface','surface.card'],
+  ['--line','line.hairline'],
+  ['--text','text.primary'],
+  ['--muted','text.muted'],
+  ['--danger','status.overdue'],
+  ['--warn','status.warn'],
+];
+
+function paintSwatches() {
+  const cs = getComputedStyle(document.body);
+  document.getElementById('swatches').innerHTML = swatchDefs.map(([v, name]) => {
+    const val = cs.getPropertyValue(v).trim();
+    return `<div class="sw"><i style="background:${val}"></i><span>${name}<br><small>${val}</small></span></div>`;
+  }).join('');
+}
+
+paintSwatches();
+document.querySelectorAll('.mode-toggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.body.dataset.mode = btn.dataset.m;
+    document.querySelectorAll('.mode-toggle button').forEach(b => b.setAttribute('aria-pressed', b === btn));
+    paintSwatches();
+  });
+});
+</script>
+</body>
+</html>
