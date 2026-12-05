@@ -1,0 +1,50 @@
+test "starts on hoy by default on desktop width"
+  size 1024x700
+  clock data
+  expect text "view-title" == "hoy"
+  expect tree has "empty-state"
+  expect tree has "sidebar"
+
+test "persists selected route across reload in ui_state"
+  size 1024x700
+  clock data
+  expect text "view-title" == "hoy"
+  tap "nav-upcoming"
+  clock data
+  expect text "view-title" == "próximo"
+  reload
+  clock data
+  expect text "view-title" == "próximo"
+
+test "navigates all routes on desktop sidebar"
+  size 1024x700
+  clock data
+  tap "nav-inbox"
+  clock data
+  expect text "view-title" == "bandeja"
+  tap "nav-lists"
+  clock data
+  expect text "view-title" == "listas"
+  tap "nav-logbook"
+  clock data
+  expect text "view-title" == "registro"
+  tap "nav-today"
+  clock data
+  expect text "view-title" == "hoy"
+
+test "uses bottom tablist on narrow width and accesses registro inside listas"
+  size 390x844
+  clock data
+  expect tree has "bottom-tabs"
+  expect tree missing "sidebar"
+  expect text "view-title" == "hoy"
+  tap "nav-inbox"
+  clock data
+  expect text "view-title" == "bandeja"
+  tap "nav-lists"
+  clock data
+  expect text "view-title" == "listas"
+  expect tree has "nav-logbook"
+  tap "nav-logbook"
+  clock data
+  expect text "view-title" == "registro"

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check-fast:
+    name: Contract, Types, Forma & Core Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Exact checkout and compiled CLI tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/lock-in/exact
+          key: exact-tools-linux-${{ hashFiles('.exact-version') }}
+
+      - name: Setup Exact from .exact-version
+        run: ./tools/setup-exact.sh
+
+      - name: Run fast checks
+        run: bun run check:fast

@@ -1,0 +1,24 @@
+# Exact local checkout symlink & runtime/build artifacts
+.exact/
+
+# Dependencies
+node_modules/
+
+# Native build outputs (Linux / Android / Rust)
+target/
+build/
+dist/
+*.apk
+*.aab
+.gradle/
+android/
+linux/
+
+# Local & test SQLite databases
+*.db
+*.db-wal
+*.db-shm
+
+# OS / Editor
+.DS_Store
+*.log

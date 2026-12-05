@@ -1,0 +1,37 @@
+font "JetBrains Mono"
+  400 = "assets/fonts/JetBrainsMono-Regular.ttf"
+  700 = "assets/fonts/JetBrainsMono-Bold.ttf"
+
+use Shell from "./features/shell/ui.contract"
+
+fn routePath(route: string): string = (
+  route == "inbox" ? "/inbox"
+  : route == "upcoming" ? "/upcoming"
+  : route == "lists" ? "/lists"
+  : route == "logbook" ? "/logbook"
+  : "/"
+)
+
+routes nav
+  today "/"
+  inbox "/inbox"
+  upcoming "/upcoming"
+  lists "/lists"
+  logbook "/logbook"
+
+component App
+  state userNavigated = false
+
+  action navigateTo(route: string)
+    userNavigated = true
+    nav = replace(nav, routePath(route))
+
+  action follow(url: string)
+    userNavigated = true
+    nav = go(nav, url)
+
+  view
+    main width="100%" height="100%" navigationKey=`${top(nav).id}` navigate=follow
+      accent-color="AccentColor" background-color="surface.page" color="text.primary"
+      font-family="family.mono" display="flex" flex-direction="column"
+      Shell(currentRoute=top(nav).name, userNavigated=userNavigated, onNavigate=navigateTo)

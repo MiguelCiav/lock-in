@@ -1,0 +1,29 @@
+{
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "Lock-in",
+  "short_name": "Lock-in",
+  "id": "com.lockin.app",
+  "start_url": "/",
+  "display": "standalone",
+  "userInterfaceStyle": "dark",
+  "app": {
+    "id": "com.lockin.app",
+    "name": "Lock-in"
+  },
+  "host": {
+    "linux": {
+      "window": {
+        "width": 1024,
+        "height": 700,
+        "minWidth": 720,
+        "minHeight": 500
+      }
+    },
+    "android": {}
+  },
+  "deploy": {
+    "store": {
+      "linux": "0"
+    }
+  }
+}

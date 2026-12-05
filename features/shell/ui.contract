@@ -1,0 +1,168 @@
+shape UiState
+  activeRoute: string
+
+shape SaveReply
+  ok: bool
+
+shape Clock
+  epochAtZero: number
+
+shape Viewport
+  width: number
+  height: number
+
+fn routeTitle(route: string): string = (
+  route == "inbox" ? "bandeja"
+  : route == "upcoming" ? "próximo"
+  : route == "lists" ? "listas"
+  : route == "logbook" ? "registro"
+  : "hoy"
+)
+
+fn routeEmptyCopy(route: string): string = (
+  route == "inbox" ? "bandeja vacía · sin tareas pendientes"
+  : route == "upcoming" ? "sin tareas programadas próximamente"
+  : route == "lists" ? "sin listas creadas todavía"
+  : route == "logbook" ? "sin tareas registradas todavía"
+  : "sin tareas para hoy"
+)
+
+component Shell
+  props
+    currentRoute: string
+    userNavigated: bool
+    onNavigate: action
+
+  resource uiState = loadUiState() as shape UiState else empty()
+  resource clock = exactTime() as shape Clock else empty()
+  resource viewport = exactViewport() as shape Viewport else empty()
+  mutation routeSaved as shape SaveReply refreshes uiState
+
+  derive isWide = viewport.width == 0 or viewport.width >= 720
+  derive activeRoute = userNavigated ? currentRoute : (uiState.activeRoute == "" ? "today" : uiState.activeRoute)
+  derive listsTabActive = activeRoute == "lists" or activeRoute == "logbook"
+
+  action selectRoute(route: string)
+    let nowMs = clock.epochAtZero + performanceNow()
+    onNavigate(route)
+    send routeSaved = saveActiveRoute(route, nowMs)
+
+  view
+    column flex=1 min-height=0 width="100%"
+      if isWide
+        row flex=1 min-height=0 width="100%"
+          column width="14.75rem" height="100%" background-color="surface.sidebar"
+            border-right="1px solid line.hairline" padding=16 gap=8 testId="sidebar"
+            row align-items="center" gap=6 padding-bottom=12
+              text "lock-in" font-weight=700 font-size="1rem" color="text.primary"
+              text "_" font-weight=700 font-size="1rem" color="accent.text" aria-hidden=true
+
+            button appearance="none" press=selectRoute("inbox") testId="nav-inbox"
+              display="flex" flex-direction="row" align-items="center" gap=10
+              padding="8px 10px" border-radius=2
+              background-color=(activeRoute == "inbox" ? "brand.fill" : "transparent")
+              color=(activeRoute == "inbox" ? "ink.on-brand" : "text.primary")
+              image "symbol:mail" aria-hidden=true
+              text "bandeja" font-size="0.875rem" font-weight=(activeRoute == "inbox" ? 700 : 400)
+
+            button appearance="none" press=selectRoute("today") testId="nav-today"
+              display="flex" flex-direction="row" align-items="center" gap=10
+              padding="8px 10px" border-radius=2
+              background-color=(activeRoute == "today" ? "brand.fill" : "transparent")
+              color=(activeRoute == "today" ? "ink.on-brand" : "text.primary")
+              image "symbol:star" aria-hidden=true
+              text "hoy" font-size="0.875rem" font-weight=(activeRoute == "today" ? 700 : 400)
+
+            button appearance="none" press=selectRoute("upcoming") testId="nav-upcoming"
+              display="flex" flex-direction="row" align-items="center" gap=10
+              padding="8px 10px" border-radius=2
+              background-color=(activeRoute == "upcoming" ? "brand.fill" : "transparent")
+              color=(activeRoute == "upcoming" ? "ink.on-brand" : "text.primary")
+              image "symbol:calendar" aria-hidden=true
+              text "próximo" font-size="0.875rem" font-weight=(activeRoute == "upcoming" ? 700 : 400)
+
+            button appearance="none" press=selectRoute("logbook") testId="nav-logbook"
+              display="flex" flex-direction="row" align-items="center" gap=10
+              padding="8px 10px" border-radius=2
+              background-color=(activeRoute == "logbook" ? "brand.fill" : "transparent")
+              color=(activeRoute == "logbook" ? "ink.on-brand" : "text.primary")
+              image "symbol:history" aria-hidden=true
+              text "registro" font-size="0.875rem" font-weight=(activeRoute == "logbook" ? 700 : 400)
+
+            row padding-top=16 padding-bottom=4 gap=4 align-items="center"
+              text "//" font-size="0.75rem" font-weight=700 color="text.muted" aria-hidden=true
+              text "LISTAS" font-size="0.75rem" font-weight=700 color="text.muted" letter-spacing="0.1em"
+
+            button appearance="none" press=selectRoute("lists") testId="nav-lists"
+              display="flex" flex-direction="row" align-items="center" gap=10
+              padding="8px 10px" border-radius=2
+              background-color=(activeRoute == "lists" ? "brand.fill" : "transparent")
+              color=(activeRoute == "lists" ? "ink.on-brand" : "text.primary")
+              image "symbol:list" aria-hidden=true
+              text "listas" font-size="0.875rem" font-weight=(activeRoute == "lists" ? 700 : 400)
+
+          column flex=1 min-width=0 height="100%" padding=24 gap=20
+            row align-items="baseline" gap=2
+              text routeTitle(activeRoute) role="heading" aria-level=1
+                font-size="1.6rem" font-weight=700 color="text.primary" testId="view-title"
+              text "_" font-size="1.6rem" font-weight=700 color="accent.text" aria-hidden=true
+
+            column flex=1 min-height=0 justify-content="center" align-items="center" gap=12
+              background-color="surface.card" border="1px solid line.hairline" border-radius=2
+              padding=24 testId="empty-state"
+              text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
+              text routeEmptyCopy(activeRoute) font-size="0.9375rem" color="text.muted"
+      else
+        column flex=1 min-height=0
+          column flex=1 min-height=0 padding=16 gap=16
+            row align-items="baseline" gap=2
+              text routeTitle(activeRoute) role="heading" aria-level=1
+                font-size="1.6rem" font-weight=700 color="text.primary" testId="view-title"
+              text "_" font-size="1.6rem" font-weight=700 color="accent.text" aria-hidden=true
+
+            if activeRoute == "lists"
+              button appearance="none" press=selectRoute("logbook") testId="nav-logbook"
+                display="flex" flex-direction="row" align-items="center" justify-content="space-between"
+                padding=12 border-radius=2 background-color="surface.card"
+                border="1px solid line.hairline" color="text.primary"
+                row align-items="center" gap=10
+                  image "symbol:history" aria-hidden=true
+                  text "registro" font-size="0.9375rem" font-weight=700
+                image "symbol:forward-chevron" aria-hidden=true
+
+            column flex=1 min-height=0 justify-content="center" align-items="center" gap=12
+              background-color="surface.card" border="1px solid line.hairline" border-radius=2
+              padding=20 testId="empty-state"
+              text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
+              text routeEmptyCopy(activeRoute) font-size="0.9375rem" color="text.muted"
+
+          row role="tablist" appearance="none" width="100%" height=78
+            background-color="surface.bar" border-top="1px solid line.hairline"
+            align-items="center" testId="bottom-tabs"
+            button role="tab" aria-selected=(activeRoute == "inbox") appearance="none"
+              press=selectRoute("inbox") testId="nav-inbox" flex=1 height="100%"
+              display="flex" flex-direction="column" align-items="center" justify-content="center" gap=4
+              color=(activeRoute == "inbox" ? "accent.text" : "text.muted")
+              image "symbol:mail" aria-hidden=true
+              text "bandeja" font-size="0.7rem" font-weight=(activeRoute == "inbox" ? 700 : 400)
+
+            button role="tab" aria-selected=(activeRoute == "today") appearance="none"
+              press=selectRoute("today") testId="nav-today" flex=1 height="100%"
+              display="flex" flex-direction="column" align-items="center" justify-content="center" gap=4
+              color=(activeRoute == "today" ? "accent.text" : "text.muted")
+              image "symbol:star" aria-hidden=true
+              text "hoy" font-size="0.7rem" font-weight=(activeRoute == "today" ? 700 : 400)
+
+            button role="tab" aria-selected=(activeRoute == "upcoming") appearance="none"
+              press=selectRoute("upcoming") testId="nav-upcoming" flex=1 height="100%"
+              display="flex" flex-direction="column" align-items="center" justify-content="center" gap=4
+              color=(activeRoute == "upcoming" ? "accent.text" : "text.muted")
+              image "symbol:calendar" aria-hidden=true
+              text "próximo" font-size="0.7rem" font-weight=(activeRoute == "upcoming" ? 700 : 400)
+
+            button role="tab" aria-selected=listsTabActive appearance="none"
+              press=selectRoute("lists") testId="nav-lists" flex=1 height="100%"
+              display="flex" flex-direction="column" align-items="center" justify-content="center" gap=4
+              color=(listsTabActive ? "accent.text" : "text.muted")
+              image "symbol:list" aria-hidden=true
+              text "listas" font-size="0.7rem" font-weight=(listsTabActive ? 700 : 400)

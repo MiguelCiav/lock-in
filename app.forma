@@ -1,0 +1,27 @@
+forma brand
+
+theme
+  // Controles nativos y semilla Material 3 en Android (blanco >= 5.3:1)
+  AccentColor     = light-dark(#006B66, #007872)
+
+  // Turquesa fósforo de marca (piezas propias: FAB, selección, foco, done)
+  brand.fill      = light-dark(#0A1416, #20E0CC)
+  ink.on-brand    = light-dark(#20E0CC, #071012)  pair=brand.fill
+  accent.text     = light-dark(#006B66, #20E0CC)  pair=surface.page
+
+  // Superficies, bordes y tipografía
+  surface.page    = light-dark(#F0F5F5, #080D0E)
+  surface.card    = light-dark(#FAFDFD, #101719)
+  surface.bar     = light-dark(#E5EFEF, #0C1214)
+  surface.sidebar = light-dark(#E5EFEF, #0B1012)
+  line.hairline   = light-dark(#C4D6D6, #1E2B2E)
+  border.checkbox = light-dark(#526B6E, #567073)
+  text.primary    = light-dark(#0A1416, #E1F0EF)  pair=surface.page
+  text.muted      = light-dark(#455B5E, #829C9E)  pair=surface.page
+
+  // Estados semánticos
+  status.overdue  = light-dark(#B8252A, #FF6B6B)  pair=surface.page
+  status.warn     = light-dark(#855100, #F5B841)  pair=surface.page
+
+  // Tipografía empaquetada única
+  family.mono     = "JetBrains Mono", monospace

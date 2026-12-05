@@ -1,0 +1,13 @@
+{
+  "name": "lock-in",
+  "private": true,
+  "scripts": {
+    "setup": "./tools/setup-exact.sh",
+    "doctor": "./tools/doctor.sh",
+    "types:gen": "bun exact.mjs contract types app.contract -o app.contract.d.ts",
+    "check:fast": "bun test tests/core.test.ts && bun exact.mjs contract build app.contract --json --errors-only && bun exact.mjs contract types --check app.contract && bun exact.mjs forma check .",
+    "check:linux": "bun exact.mjs linux && bun exact.mjs test linux tests/shell.test.contract",
+    "dev:android": "./tools/android-live.sh"
+  },
+  "dependencies": {}
+}
