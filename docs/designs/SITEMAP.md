@@ -1,0 +1,15 @@
+# Design Documents Sitemap
+
+Central index for **Lock-in** design documents under [`docs/designs/`](./). Register every new document drafted with `/egm-draft` here.
+
+## Design Documents
+
+| Document | Date | Author | Status | Components / Scope | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [exact-scaffolding.md](./exact-scaffolding.md) | 2026-12-04 | Miguel Ciavato | Approved | `exact.mjs`, `app.json`, `app.forma`, `app.contract`, `app.ts`, `core/db`, `core/domain`, `features/shell`, `tools/`, `.github/workflows/ci.yml` | Local-first scaffolding for Lock-in on Expo Exact targeting Linux and Android, sync-ready SQLite persistence, Turquesa Terminal design system, and fast CI checks. |
+
+## Convention for Future Documents
+
+1. Save new documents at `docs/designs/<feature-name>.md`.
+2. Add a row to the table above using relative links from `docs/designs/`.
+3. Link the inherited functional specifications in [`docs/features/README.md`](../features/README.md) and each module's source files under `features/<module>/`.

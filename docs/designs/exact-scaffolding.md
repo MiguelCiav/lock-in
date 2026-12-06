@@ -1,4 +1,4 @@
-# Lock-in — Scaffolding Exact (Local-First, Linux & Android)
+# Lock-in — Exact Scaffolding (Local-First, Linux & Android)
 
 *   **Author:** Miguel Ciavato
 *   **Status:** Approved
@@ -8,130 +8,128 @@
 
 ## Overview
 
-Este documento diseña la base técnica (scaffolding) de **Lock-in** sobre **Expo Exact** (`expo/exact`: Contract + TypeScript + `app.forma`) para **Linux** y **Android** en modo estrictamente local.
+This document defines the technical scaffolding for **Lock-in** on **Expo Exact** (`expo/exact`: Contract + TypeScript + `app.forma`) targeting **Linux** and **Android** in strictly local-first mode.
 
-El scaffolding establece el entorno reproducible, la separación modular por funcionalidades (`feature-by-feature`), el núcleo de persistencia en SQLite preparado para futura sincronización, el tema **Turquesa Terminal** (`DESIGN.md`) y un pipeline de CI acotado a verificaciones rápidas. Con esta base validada de punta a punta en Linux y en un teléfono Android físico por USB, cada funcionalidad del catálogo (`docs/features/`) podrá añadirse de forma incremental sin reescribir la infraestructura.
+The scaffolding establishes a reproducible toolchain environment, feature-by-feature modular boundaries, a sync-ready SQLite persistence core, the **Turquesa Terminal** theme (`DESIGN.md`), and a fast CI check pipeline. Once this foundation is verified end-to-end on Linux and on a physical Android phone over USB, every feature from [`docs/features/`](../features/README.md) can be built incrementally without rewriting core infrastructure.
 
 ## The Problem
 
-Hoy el repositorio contiene únicamente el sistema de diseño (`DESIGN.md` y `design/turquesa-terminal.html`) y 32 documentos de especificación funcional heredados de Memorigi Web ubicados en `features/`. No existe proyecto Exact inicializado, ni dependencias fijadas, ni base de datos, ni pruebas ni CI.
+At project start, the repository contained only the design system (`DESIGN.md` and `design/turquesa-terminal.html`) and 32 functional specification documents inherited from Memorigi Web under `features/`. There was no initialized Exact project, no pinned framework dependency, no database layer, no tests, and no CI.
 
-Si se intenta empezar a programar funcionalidades directamente sin resolver primero el scaffolding, surgen cuatro bloqueos inmediatos:
+Starting feature implementation directly without solving the scaffolding first introduces four blockers:
 
-1. **Colisión de estructura:** El directorio raíz `features/` ya está ocupado por documentación `.md`, mientras que el patrón modular `feature-sources` de Exact organiza módulos de código bajo `features/<modulo>/`.
-2. **Inestabilidad de un framework pre-1.0:** `expo/exact` no se distribuye como paquete npm tradicional sino mediante un checkout local enlazado en `.exact/checkout`. Sin fijar un commit SHA exacto ni verificar prerrequisitos del sistema (Bun, Android NDK/SDK, targets de Rust, librerías Linux), los builds locales y de CI divergen o se rompen ante cambios en `main`.
-3. **Acoplamiento entre vistas y persistencia:** En Lock-in, las mismas entidades aparecerán en múltiples vistas (`bandeja`, `hoy`, `próximo`, `registro`, `listas`) y la navegación difiere entre Linux (barra lateral con 4 vistas raíz) y Android (barra inferior con `registro` anidado dentro de `listas`). Sin un núcleo SQLite único y rutas canónicas desacopladas del chrome de plataforma, cada feature duplicará conexiones, migraciones y lógica de enrutado.
-4. **Deuda temprana frente a futura sincronización:** Aunque cuentas y cloud quedan fuera de esta etapa, elegir ahora un almacenamiento sin transacciones (archivos JSON) o un esquema sin IDs estables ni borrado lógico obligaría a reescribir la capa de datos cuando se agregue sincronización.
+1. **Directory collision:** The root `features/` folder was occupied by `.md` specifications, whereas Exact's `feature-sources` pattern organizes code modules under `features/<module>/`.
+2. **Pre-1.0 framework instability:** `expo/exact` is consumed via a local checkout linked at `.exact/checkout`, not a standard npm package. Without pinning an exact commit SHA and verifying system prerequisites (Bun, Android SDK/NDK, Rust targets, Linux libraries), local and CI builds diverge or break on upstream `main` changes.
+3. **Coupling between views and persistence:** In Lock-in, the same domain entities appear across multiple views (`bandeja`, `hoy`, `próximo`, `registro`, `listas`), and navigation chrome differs between Linux (a sidebar with 4 root destinations) and Android (a bottom tab bar with `registro` nested inside `listas`). Without a single SQLite core and canonical routes decoupled from platform chrome, each feature duplicates connections, migrations, and routing logic.
+4. **Early debt against future sync:** Although user accounts and cloud sync are out of scope in this stage, choosing non-transactional storage (JSON files) or a schema without client-generated stable IDs and tombstones would force a full data-layer rewrite when sync is added.
 
-La solución propuesta construye una base mínima pero ejecutable y verificada: reubicar la documentación a `docs/features/`, fijar `expo/exact` en `.exact-version` con un script de setup y diagnóstico (`doctor`), centralizar SQLite en `core/db`, implementar un shell de navegación vacío con `app.forma` + `JetBrains Mono`, comprobar persistencia real mediante `ui_state` y blindar cada cambio con CI rápido en GitHub Actions.
+The solution builds a minimal, executable, and verified baseline: relocate specs to `docs/features/`, pin `expo/exact` in `.exact-version` with setup and `doctor` scripts, centralize SQLite in `core/db`, build an empty navigation shell styled with `app.forma` + `JetBrains Mono`, verify device persistence via `ui_state`, and gate changes with fast GitHub Actions checks.
 
 ## Goals
 
-*   **Separación clara entre documentación y código:** Reubicar los 32 archivos de especificación actuales a `docs/features/` para dejar `features/` reservado a módulos Exact (`ui.contract`, `data.ts` y tests).
-*   **Entorno reproducible y diagnosticable:** Proveer `.exact-version` (commit SHA fijo de `expo/exact`) y un script de setup con subcomando `doctor` que verifique Bun, `.exact/checkout`, Android SDK/NDK, target `aarch64-linux-android`, `adb` y librerías de sistema Linux.
-*   **Base modular lista para desarrollo incremental:** Dejar operativo el patrón `feature-sources` (`app.contract`, `app.ts`, `app.contract.d.ts`) conectado a un núcleo SQLite único (`core/db`) con `WAL`, `foreign_keys = ON`, migraciones versionadas y convenciones preparadas para futuro sync (UUIDv7, Unix ms UTC, `created_at`/`updated_at`/`deleted_at`, índices `UNIQUE` parciales).
-*   **Identidad visual aplicada desde el arranque:** Configurar `app.forma` completo según `DESIGN.md` (modo oscuro y claro, `AccentColor` compatible con Material 3 y `accent-color` raíz en Linux) con `JetBrains Mono` (`400` y `700`) empaquetada.
-*   **CI rápido y determinista:** Configurar GitHub Actions para ejecutar `contract build app.contract --json --errors-only`, `contract types --check` y `forma check .` usando caché de binarios Rust indexada por `hash(.exact-version)`.
-*   **Verificación E2E del scaffolding en ambos hosts:** Confirmar el ciclo completo: CI en verde, `bun exact.mjs linux` + `test linux` en verde, y APK compilado e instalado en teléfono Android físico por USB con recarga en vivo vía `adb reverse` y persistencia real de `ui_state` entre reinicios fríos.
+*   **Clean separation between docs and source code:** Relocate the 32 specification files to [`docs/features/`](../features/README.md) so root `features/` is reserved exclusively for Exact modules (`ui.contract`, `data.ts`, and tests).
+*   **Reproducible, diagnosable toolchain:** Provide [`.exact-version`](../../.exact-version) (pinned `expo/exact` commit SHA) and setup/diagnostic scripts (`doctor`) that verify Bun, `.exact/checkout`, Android SDK (`android-37.2`)/NDK, `aarch64-linux-android` Rust target, Hermes bundle, Cargo crates, `adb`, and Linux system libraries.
+*   **Incremental modular baseline:** Wire Exact's `feature-sources` pattern ([`app.contract`](../../app.contract), [`app.ts`](../../app.ts), [`app.contract.d.ts`](../../app.contract.d.ts)) to a single SQLite core ([`core/db/client.ts`](../../core/db/client.ts)) with versioned migrations using `db.transaction([...])` and sync-ready conventions (UUIDv7, Unix ms UTC, `created_at`/`updated_at`/`deleted_at`, partial `UNIQUE` indexes).
+*   **Visual identity from day one:** Configure [`app.forma`](../../app.forma) to match [`DESIGN.md`](../../DESIGN.md) (dark and light modes, Material 3-compatible `AccentColor`, and root `accent-color` on Linux) with bundled `JetBrains Mono` (`400` and `700`) declared in [`app.contract`](../../app.contract).
+*   **Fast, deterministic CI:** Configure GitHub Actions ([`ci.yml`](../../.github/workflows/ci.yml)) to run `bun run check:fast` (`bun test`, `contract build`, `contract types --check`, and `forma check .`) using Rust binary caching keyed by `hash(.exact-version)`.
+*   **End-to-end verification on both targets:** Verify CI checks pass, `bun exact.mjs linux` + `test linux` pass, and the Android APK builds and runs on a physical USB phone with `adb reverse` live-reload and `ui_state` persistence across cold restarts.
 
 ## Non-Goals
 
-*   Implementar cuentas de usuario, autenticación (OAuth, Magic Link, SSO de escritorio) o perfil.
-*   Implementar sincronización en la nube, backend remoto, colas de sync o resolución de conflictos.
-*   Implementar suscripciones, PayPal, cuotas por plan o integración `email-tasks`.
-*   Soportar Web como plataforma entregable de producto (`bun exact.mjs web` se usa únicamente como servidor local de recarga en vivo para Android).
-*   Compilar APK de Android o binarios nativos de Linux dentro de GitHub Actions en esta etapa.
-*   Implementar entidades de negocio completas (tareas, listas, grupos, encabezados, subtareas, etiquetas o recurrencia) más allá de la infraestructura y la tabla real `ui_state` del shell.
+*   Implementing user accounts, authentication (OAuth, Magic Link, desktop SSO), or user profiles.
+*   Implementing cloud sync, remote backends, sync outboxes, or conflict resolution.
+*   Implementing subscriptions, PayPal billing, plan quotas, or `email-tasks` integration.
+*   Shipping Web as a product target (`bun exact.mjs web` is used solely as a local live-reload server for Android development).
+*   Building Android APKs or native Linux binaries inside GitHub Actions at this stage.
+*   Implementing full domain entities (tasks, lists, groups, headings, subtasks, tags, or recurrence) beyond core infrastructure and the shell's `ui_state` table.
 
 ## Open Questions
 
-*   **Commit SHA exacto para `.exact-version`:** Qué commit concreto de `expo/exact` fijar al inicializar el entorno local (se determinará al validar el primer checkout que compile limpio en Linux y Android).
-*   **Estado exacto de NDK, `build-tools` y librerías Linux en la máquina actual:** Aunque `/home/miguel-ciavato/Android/Sdk`, `rustc`, `cargo`, `adb` y `java` están presentes, el paso `doctor` deberá confirmar en ejecución si faltan NDK, `aarch64-linux-android` o librerías de desarrollo Wayland/Vulkan/GTK.
-*   **Soporte de `sqlite.open` en modo live-reload Android (`--url`):** Confirmar durante la validación en dispositivo físico que `bun exact.mjs android --run --url http://127.0.0.1:<puerto>` ejecuta el grant `sqlite.open` contra el SQLite nativo del teléfono sin degradar al navegador.
+*   **Native `sqlite.open` support under Android live-reload (`--url`):** Confirm during physical device testing that `bun exact.mjs android --run --url http://127.0.0.1:<port>` executes the `sqlite.open` grant against the phone's native SQLite rather than degrading. *(Note: the [`.exact-version`](../../.exact-version) SHA is pinned at `65ec8121a7bfd39fd3371753cdd40ee255a034d1`, and the local toolchain including Android SDK `37.2`, NDK `27.1.12297006`, Hermes bundle, and Linux libraries has been validated via [`tools/doctor.sh`](../../tools/doctor.sh)).*
 
 ## Critical User Journeys (CUJs)
 
-### CUJ 1: Inicialización y diagnóstico del entorno local
+### CUJ 1: Local environment initialization and diagnostics
 
-*   **Given**: Una máquina Linux con el repositorio `lock-in` clonado, `rustc`/`cargo`, `adb` y Android SDK instalado, pero sin `bun` ni el checkout de `expo/exact` vinculado.
-*   **When**: El desarrollador ejecuta el script de setup y su verificación `doctor`.
-*   **Then**: El script instala o detecta Bun, clona o actualiza `expo/exact` exactamente al commit indicado en `.exact-version`, crea el enlace `.exact/checkout` y reporta de forma explícita cualquier dependencia faltante (NDK, target Rust Android, librerías Linux o dispositivo `adb`) con código de salida distinto de cero si falta un prerrequisito obligatorio.
+*   **Given**: A Linux workstation with the `lock-in` repository cloned, `rustc`/`cargo`, `adb`, and Android SDK installed, without Bun or `expo/exact` linked.
+*   **When**: The developer runs the setup script and `doctor` check.
+*   **Then**: The script checks/finds Bun, clones or updates `expo/exact` to the exact commit in `.exact-version`, links `.exact/checkout`, fetches crates/Hermes for local development, and fails with a non-zero exit code naming any missing mandatory prerequisite (NDK, SDK `37.2`, Android Rust target, Linux libs, or `adb` device when `--require-device` is set).
 
-### CUJ 2: Compilación y prueba local en Linux
+### CUJ 2: Linux build and automated contract tests
 
-*   **Given**: El entorno local pasa `doctor` y existe el shell de navegación vacío conectado a `core/db` y `app.forma`.
-*   **When**: El desarrollador ejecuta el comando compuesto de verificación en Linux (`contract build`, `forma check`, `bun exact.mjs linux` y `bun exact.mjs test linux`).
-*   **Then**: El contrato compila sin errores (`[]`), `app.contract.d.ts` está sincronizado, `forma check .` pasa sin errores de contraste ni tokens faltantes, el binario Linux compila y los tests de contrato verifican el cambio de vistas y la lectura/escritura en SQLite sobre una base efímera.
+*   **Given**: The local environment passes `doctor` and the empty navigation shell is wired to `core/db` and `app.forma`.
+*   **When**: The developer runs the composite Linux verification command (`contract build`, `forma check`, `bun exact.mjs linux`, and `bun exact.mjs test linux`).
+*   **Then**: Contract compiles with zero errors (`[]`), `app.contract.d.ts` matches source signatures, `forma check .` reports zero contrast or token errors, the Linux binary builds, and contract tests verify route switching and SQLite persistence across reloads.
 
-### CUJ 3: Compilación, recarga en vivo y persistencia SQLite en Android físico por USB
+### CUJ 3: Android USB build, live-reload, and SQLite persistence
 
-*   **Given**: Un teléfono Android físico conectado por USB con depuración habilitada y visible en `adb devices`.
-*   **When**: El desarrollador compila e instala el APK inicial, levanta el túnel `adb reverse` junto al servidor local de recarga, selecciona una vista distinta en la barra inferior (ej. `próximo`), cierra completamente la app y la vuelve a abrir.
-*   **Then**: La aplicación renderiza con **JetBrains Mono** y el tema **Turquesa Terminal** (Material 3 alineado a `AccentColor`), reabre directamente en la última vista guardada en `ui_state` dentro del SQLite del dispositivo y refleja ediciones en `.contract` al recargar en vivo sin recompilar el APK.
+*   **Given**: A physical Android phone connected over USB with USB debugging enabled and visible in `adb devices`.
+*   **When**: The developer builds and installs the APK, starts the `adb reverse` tunnel with the local reload server, switches to a different view (e.g. `próximo`) on the bottom tab bar, force-closes the app, and reopens it.
+*   **Then**: The app renders with **JetBrains Mono** and the **Turquesa Terminal** theme (Material 3 aligned with `AccentColor`), reopens directly on the last route persisted in the device's `ui_state` SQLite table, and reloads edits to `.contract` without rebuilding the APK.
 
-### CUJ 4: Validación rápida en CI ante un cambio de contrato o tema
+### CUJ 4: Fast CI gate on contract or theme changes
 
-*   **Given**: Un push o pull request en GitHub con un cambio en un archivo `.contract`, `data.ts` o `app.forma` y la caché de herramientas de `expo/exact` previamente poblada para el SHA de `.exact-version`.
-*   **When**: Se dispara el workflow de GitHub Actions.
-*   **Then**: El runner restaura los binarios compilados desde `actions/cache`, ejecuta `contract build app.contract --json --errors-only`, `contract types --check` y `forma check .`, y falla el check en menos de un minuto si existe un desajuste de tipos entre `.contract` y `data.ts` o un error de contraste en `app.forma`.
+*   **Given**: A push or pull request on GitHub modifying a `.contract`, `data.ts`, or `app.forma` file with the `expo/exact` CLI cache populated for `.exact-version`.
+*   **When**: The GitHub Actions workflow runs.
+*   **Then**: The runner restores compiled CLI binaries from `actions/cache`, runs `bun run check:fast`, and fails in under a minute if there is a type mismatch between `.contract` and `data.ts` or a contrast failure in `app.forma`.
 
 ## Technical Plan (Architecture)
 
-La arquitectura separa el repositorio en cuatro capas con fronteras estrictas: **composición Exact en raíz**, **módulos por feature (`features/`)**, **núcleo compartido (`core/`)** y **herramientas de entorno/CI (`tools/` y `.github/`)**. Las 32 especificaciones heredadas de Memorigi Web se reubican a `docs/features/` para eliminar cualquier colisión con el árbol de código.
+The architecture divides the repository into four strict layers: **root Exact composition**, **feature modules (`features/`)**, **shared core (`core/`)**, and **environment/CI tooling (`tools/` and `.github/`)**. The 32 inherited Memorigi Web specifications live under [`docs/features/`](../features/README.md) to avoid colliding with Exact source code.
 
-### 1. Estructura de directorios objetivo
+### 1. Target Directory Structure
 
 ```text
 lock-in/
-├── .exact-version                # Commit SHA fijo de expo/exact
-├── .exact/                       # Gitignored: symlink checkout -> expo/exact local
-├── .github/workflows/ci.yml      # CI rápido: check:fast con caché por .exact-version
-├── exact.mjs                     # Launcher de Exact en raíz (delega a .exact/checkout)
-├── DESIGN.md                     # Sistema de diseño Turquesa Terminal
-├── AGENTS.md                     # Reglas de arquitectura y comandos Exact para agentes
-├── app.json                      # Manifiesto Exact (targets: linux, android; fuentes)
-├── app.forma                     # Tokens de marca, light-dark(), family.mono
-├── app.contract                  # Punto de entrada raíz (monta Shell)
-├── app.contract.d.ts             # Generado por `contract types` (seam Contract <-> TS)
-├── app.ts                        # Composición global de `Sources` y `grants`
-├── package.json                  # Scripts compuestos (`check:fast`, `check:linux`, `dev:android`)
+├── .exact-version                # Pinned expo/exact commit SHA (65ec8121...)
+├── .exact/                       # Gitignored: symlink checkout -> local expo/exact
+├── .github/workflows/ci.yml      # Fast CI: check:fast with cache keyed by .exact-version
+├── exact.mjs                     # Root Exact launcher (seed, commit, and .exact/checkout)
+├── DESIGN.md                     # Turquesa Terminal design system
+├── AGENTS.md                     # Repository architecture and Exact agent guide
+├── app.json                      # Exact manifest (host.linux.window, host.android, userInterfaceStyle)
+├── app.forma                     # Brand tokens, light-dark(), family.mono
+├── app.contract                  # Root entry: font declarations, routes nav, mounts Shell
+├── app.contract.d.ts             # Generated by `contract types` (Contract <-> TS seam)
+├── app.ts                        # Global composition of `Sources` and `grants`
+├── package.json                  # Composite scripts (`check:fast`, `check:linux`, `dev:android`)
 ├── assets/
-│   └── fonts/                    # JetBrainsMono-Regular.ttf (400), Bold.ttf (700) y OFL.txt
+│   └── fonts/                    # JetBrainsMono-Regular.ttf (400), Bold.ttf (700), and OFL.txt
 ├── core/
 │   ├── db/
-│   │   ├── client.ts             # Conexión única SQLite (WeakMap) + PRAGMAs (WAL, foreign_keys)
-│   │   ├── migrations.ts         # Runner idempotente (_schema_migrations + user_version)
+│   │   ├── client.ts             # Single SQLite opener (WeakMap) + automatic migrations
+│   │   ├── migrations.ts         # Idempotent runner via db.transaction() (_schema_migrations + user_version)
 │   │   └── migrations/
-│   │       └── 001_init.ts       # Tabla real `ui_state` + registro de migraciones
+│   │       └── 001_init.ts       # Real `ui_state` table + migration log table
 │   └── domain/
-│       ├── id.ts                 # createUuidV7 e isValidUuidV7 (RFC 9562, determinista)
-│       └── routes.ts             # Destinos canónicos: inbox | today | upcoming | logbook | lists
+│       ├── id.ts                 # createUuidV7 and isValidUuidV7 (RFC 9562, deterministic)
+│       └── routes.ts             # Canonical destinations: inbox | today | upcoming | logbook | lists
 ├── features/
-│   └── shell/                    # Primera pieza estructural (5 rutas + chrome + ui_state)
-│       ├── ui.contract           # Rutas, chrome Linux (>=720px) y Android (<720px)
-│       └── data.ts               # Pick<Sources, 'loadUiState' | 'saveActiveRoute'> + grants
+│   └── shell/                    # First structural module (Linux/Android chrome + ui_state)
+│       ├── ui.contract           # Linux chrome (>=720px or initial width 0) and Android (<720px)
+│       └── data.ts               # Pick<Sources, 'loadUiState' | 'saveActiveRoute'> + shellGrants
 ├── tests/
-│   ├── shell.test.contract       # Tests E2E de navegación, casos borde y persistencia `ui_state`
-│   └── core.test.ts              # Tests unitarios `bun test` de core/domain y core/db
-├── tools/                        # Ignorado por el caché de build de Exact
-│   ├── setup-exact.sh            # Valida Bun, clona expo/exact al SHA, compila CLI, crea symlink
-│   ├── doctor.sh                 # Verifica toolchain local (NDK, rustup, adb, libs Linux)
-│   └── android-live.sh           # Levanta `adb reverse`, servidor web local y `android --run`
+│   ├── shell.test.contract       # E2E Contract tests for navigation and `ui_state` persistence
+│   └── core.test.ts              # Unit tests (`bun test`) for core/domain and core/db
+├── tools/                        # Ignored by Exact build staleness checks
+│   ├── setup-exact.sh            # Checks Bun, clones expo/exact at SHA, builds CLI, Cargo/Hermes, symlink
+│   ├── doctor.sh                 # Verifies local toolchain (SDK 37.2, NDK, Hermes, rustup, adb, Linux libs)
+│   └── android-live.sh           # Starts `adb reverse`, local web loop, and `android --run`
 ├── design/
-│   └── turquesa-terminal.html    # Referencia visual interactiva (citada por DESIGN.md)
+│   └── turquesa-terminal.html    # Interactive visual reference (referenced by DESIGN.md)
 └── docs/
-    ├── features/                 # 32 specs funcionales de Memorigi Web (reubicadas)
-    └── designs/                  # Documentos de diseño formal (EGM)
+    ├── features/                 # 32 Memorigi Web functional specs (read-only reference)
+    └── designs/                  # Formal design documents (EGM) + SITEMAP.md
 ```
 
-> Nota sobre `tools/`: Exact ignora `tools/` y `.exact/` al calcular si el build está desactualizado, por lo que editar scripts de setup o diagnóstico nunca dispara recompilaciones innecesarias.
+> Note on [`tools/`](../../tools/setup-exact.sh): Exact ignores `tools/` and `.exact/` when checking build staleness, so editing setup or diagnostic scripts never triggers unnecessary rebuilds.
 
-### 2. Composición modular (`feature-sources`) y flujo de datos
+### 2. Modular Composition (`feature-sources`) and Data Flow
 
-Cada futura feature vive en `features/<nombre>/` con su propio `ui.contract` y `data.ts`. El compilador de Exact valida la costura completa en tiempo de compilación:
+Each future feature lives in `features/<name>/` with its own `ui.contract` and `data.ts`. The Exact compiler validates the full seam at build time:
 
 ```text
-  features/<feat>/ui.contract            app.contract (rutas + shell)
+  features/<feat>/ui.contract            app.contract (font + routes + Shell)
   (shapes, resources, mutations)  ──────▶  use Shell from "./features/shell/ui.contract"
                 │                                         │
                 └──────────▶ `contract types` ────────────┘
@@ -149,33 +147,34 @@ Cada futura feature vive en `features/<nombre>/` con su propio `ui.contract` y `
      core/db/client.ts  ──▶  SQLite (`app:/data/lock-in.db`)
 ```
 
-- **Contratos de `app.ts`:** `app.ts` es el único punto donde Exact lee `export const grants`. Cada módulo exporta sus constantes de permisos y su subtabla tipada con `Pick<Sources, ...>`; `app.ts` combina todas las subtablas con spread y concatena los `grants` sin duplicados.
-- **Validación en compilación:** Si un módulo olvida implementar una fuente o devuelve un campo extra no declarado en `shape`, `bun exact.mjs contract build app.contract --json --errors-only` falla de inmediato.
-- **Restricción de runtime de Exact:** `app.ts` y `core/` corren en Hermes en nativo (sin Node `fs`, sin DOM, sin `Date.now()` ni `Math.random()`). Cualquier timestamp requerido por `migrations.ts` o por el generador UUIDv7 se pasa como argumento desde el contrato o el runtime de Exact.
+- **[`app.ts`](../../app.ts) contract:** [`app.ts`](../../app.ts) is the sole entry point where Exact reads `export const grants`. Each feature exports its grant string constant (e.g., `shellGrants = DB_GRANT`) and its typed handler subset (`Pick<Sources, ...>`); [`app.ts`](../../app.ts) spreads all handlers into `sources` and joins grants in a literal array (`[shellGrants].join('\n')`).
+- **Build-time validation:** Missing a source implementation or returning an extra field absent from the Contract `shape` fails `bun exact.mjs contract build app.contract --json --errors-only` immediately.
+- **Exact runtime constraints:** [`app.ts`](../../app.ts) and `core/` run inside Hermes on native hosts (no Node `fs`, no DOM, no `Date.now()`, no `Math.random()`). Any timestamp required by [`migrations.ts`](../../core/db/migrations.ts) or UUIDv7 generation must be passed explicitly from Contract (`clock.epochAtZero + performanceNow()`) or the host runtime.
 
-### 3. Navegación desacoplada entre Linux y Android
+### 3. Platform-Decoupled Navigation (Linux & Android)
 
-El estado de navegación usa un conjunto canónico de rutas independientes del chrome de plataforma:
+[`app.contract`](../../app.contract) declares the 5 real routes in `routes nav` (avoiding `if page == ...` switching to prevent `lower-screen-by-state`) and passes `currentRoute`, `userNavigated`, and `onNavigate` to [`features/shell/ui.contract`](../../features/shell/ui.contract), which renders the platform-appropriate chrome:
 
-| Destino canónico | Ruta | Linux (barra lateral `236px`) | Android (barra inferior `tablist`) |
+| Canonical Route | `app.contract` Path | Linux (`>= 720px` or `width == 0`, `14.75rem` / `236px` sidebar) | Android (`< 720px`, bottom `tablist`) |
 | :--- | :--- | :--- | :--- |
-| `inbox` | `/inbox` | Ítem raíz `bandeja` | Pestaña 1 `bandeja` |
-| `today` | `/today` | Ítem raíz `hoy` (inicial por defecto) | Pestaña 2 `hoy` (inicial por defecto) |
-| `upcoming` | `/upcoming` | Ítem raíz `próximo` | Pestaña 3 `próximo` |
-| `lists` | `/lists` | Sección de grupos y listas en la barra lateral | Pestaña 4 `listas` (hub de grupos, listas y acceso a `registro`) |
-| `logbook` | `/logbook` | Ítem raíz `registro` | Subruta accesible desde la pestaña `listas` |
+| `inbox` | `/inbox` | Root item `bandeja` | Tab 1 `bandeja` |
+| `today` | `/` | Root item `hoy` (initial default) | Tab 2 `hoy` (initial default) |
+| `upcoming` | `/upcoming` | Root item `próximo` | Tab 3 `próximo` |
+| `lists` | `/lists` | Groups & lists section in sidebar | Tab 4 `listas` (hub for groups, lists, and `registro` link) |
+| `logbook` | `/logbook` | Root item `registro` | Sub-route accessible from inside `listas` |
 
-Cada pantalla es una ruta real de Exact (sin conmutación por `if page == ...` para evitar `lower-screen-by-state`). Las rutas de detalle futuras usarán `navigationSplit="split"` en ventanas anchas de Linux y navegación apilada en Android.
+Future detail routes will use `navigationSplit="split"` on wide Linux windows and stacked navigation on Android.
 
-### 4. Núcleo SQLite (`core/db`) y preparación para futuro sync
+### 4. SQLite Core (`core/db`) and Sync-Ready Invariants
 
-Un único punto de acceso en `core/db/client.ts` administra la apertura de `app:/data/lock-in.db` (grant `sqlite.open app:/data/lock-in.db`) y garantiza en cada apertura:
+A single entry point in [`core/db/client.ts`](../../core/db/client.ts) manages opening `app:/data/lock-in.db` (grant `sqlite.open app:/data/lock-in.db`). Exact's SQLite host configures `WAL` and `foreign_keys` automatically and restricts app-level SQL PRAGMAs to `user_version` and schema inspection; it also disallows manual `BEGIN`/`COMMIT`/`ROLLBACK`, so all multi-statement writes use `db.transaction([...])`:
 
-1. `PRAGMA journal_mode = WAL;`
-2. `PRAGMA foreign_keys = ON;`
-3. Ejecución idempotente de migraciones pendientes comparando `PRAGMA user_version` contra la tabla `_schema_migrations`.
+1. Connection caching per `Storage` instance via `WeakMap`.
+2. Idempotent pending-migration execution in [`core/db/migrations.ts`](../../core/db/migrations.ts) comparing `PRAGMA user_version` against `_schema_migrations` inside `db.transaction(commands)`.
 
-#### Esquema inicial (`001_init`)
+#### Initial Schema (`001_init`)
+
+Defined in [`core/db/migrations/001_init.ts`](../../core/db/migrations/001_init.ts):
 
 ```sql
 CREATE TABLE IF NOT EXISTS _schema_migrations (
@@ -184,7 +183,7 @@ CREATE TABLE IF NOT EXISTS _schema_migrations (
   applied_at  INTEGER NOT NULL
 );
 
--- Tabla estrictamente local (no sincronizable) usada por el shell y el smoke test
+-- Strictly local table (non-syncable) used by the shell and device smoke test
 CREATE TABLE IF NOT EXISTS ui_state (
   key         TEXT PRIMARY KEY,
   value       TEXT NOT NULL,
@@ -192,198 +191,199 @@ CREATE TABLE IF NOT EXISTS ui_state (
 );
 ```
 
-#### Convenciones obligatorias para futuras tablas de dominio sincronizables
+#### Mandatory Invariants for Future Syncable Domain Tables
 
-Todas las tablas de negocio que agreguen futuras features (`groups`, `lists`, `headings`, `tasks`, `subtasks`, `tags`) deberán seguir cuatro invariantes desde su primera migración:
+Every business table added by future features (`groups`, `lists`, `headings`, `tasks`, `subtasks`, `tags`) must enforce four invariants from its first migration:
 
-- **Clave primaria:** `id TEXT PRIMARY KEY` en formato **UUIDv7** (generado en cliente, ordenable cronológicamente para evitar fragmentación B-tree).
-- **Marcas temporales:** `created_at INTEGER NOT NULL`, `updated_at INTEGER NOT NULL` en milisegundos Unix UTC.
-- **Borrado lógico (tombstones):** `deleted_at INTEGER` (`NULL` si está activo), evitando borrar filas físicamente antes de poder sincronizar eliminaciones.
-- **Unicidad compatible con soft delete:** Cualquier restricción de unicidad de negocio se define como índice único parcial (`CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL`).
+- **Primary key:** `id TEXT PRIMARY KEY` using client-generated **UUIDv7** ([`createUuidV7`](../../core/domain/id.ts#L13)), time-ordered to avoid B-tree fragmentation in SQLite.
+- **Timestamps:** `created_at INTEGER NOT NULL`, `updated_at INTEGER NOT NULL` in Unix milliseconds UTC.
+- **Soft deletes (tombstones):** `deleted_at INTEGER` (`NULL` when active), preserving deletion history for future sync.
+- **Tombstone-safe uniqueness:** Business uniqueness constraints use partial unique indexes (`CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL`).
 
-### 5. Tema (`app.forma`) y empaquetado de `JetBrains Mono`
+### 5. Theme (`app.forma`) and Bundled `JetBrains Mono`
 
-`app.forma` traslada todos los tokens de `DESIGN.md` en pares `light-dark(...)`, añadiendo los tokens detectados durante la revisión que faltaban en el extracto inicial:
+[`app.forma`](../../app.forma) defines all tokens from [`DESIGN.md`](../../DESIGN.md) as `light-dark(...)` pairs:
 
-- `AccentColor = light-dark(#006B66, #007872)` (semilla Material 3 en Android; contraste ≥ 5.34:1 sobre `#FFFFFF`).
+- `AccentColor = light-dark(#006B66, #007872)` (Android Material 3 seed; ≥ 5.34:1 contrast against `#FFFFFF`).
 - `brand.fill`, `ink.on-brand`, `accent.text`, `surface.page`, `surface.card`, `surface.bar`, `surface.sidebar`, `line.hairline`, `border.checkbox`, `text.primary`, `text.muted`, `status.overdue`, `status.warn`.
-- `family.mono = "JetBrains Mono", monospace` respaldada por `assets/fonts/JetBrainsMono-Regular.ttf` y `assets/fonts/JetBrainsMono-Bold.ttf` declarados en `app.json`.
-- En Linux, la raíz del árbol de vista declara explícitamente `accent-color` usando `AccentColor` para que los controles del host pintado tomen el acento de marca.
+- `family.mono = "JetBrains Mono", monospace` declared in [`app.contract`](../../app.contract#L1-L3) using [`assets/fonts/JetBrainsMono-Regular.ttf`](../../assets/fonts/JetBrainsMono-Regular.ttf) (`400`) and [`assets/fonts/JetBrainsMono-Bold.ttf`](../../assets/fonts/JetBrainsMono-Bold.ttf) (`700`).
+- In [`app.contract`](../../app.contract#L34-L36), the root `main` container sets `accent-color="AccentColor"` so painted Linux host controls adopt the brand accent.
 
-### 6. Flujo de entorno local, Android USB y CI/CD
+### 6. Local Environment, Android USB, and CI/CD Workflow
 
 ```text
-  Local (Linux)                              GitHub Actions (PR / push a main)
+  Local (Linux)                              GitHub Actions (PR / push to main)
   ──────────────────────────                 ──────────────────────────────────
   tools/setup-exact.sh                       actions/checkout
-    ├─ lee .exact-version (SHA)                ├─ lee .exact-version (SHA)
-    ├─ clona/fija expo/exact                   ├─ actions/cache (key: exact-tools-<SHA>)
-    └─ enlaza .exact/checkout                  │    ├─ hit: restaura binarios (~15 s)
-                                               │    └─ miss: compila CLI Rust y cachea
-  tools/doctor.sh                              ├─ bun exact.mjs contract build --json --errors-only
-    └─ valida Bun, Exact, NDK,                 ├─ bun exact.mjs contract types --check
-       aarch64-linux-android, adb,             └─ bun exact.mjs forma check .
-       librerías Linux
+    ├─ reads .exact-version (SHA)              ├─ reads .exact-version (SHA)
+    ├─ clones/pins expo/exact                  ├─ actions/cache (key: exact-tools-linux-<SHA>)
+    ├─ bun install + cargo build CLI           │    ├─ hit: restores binaries
+    ├─ if CI!=true: cargo fetch + Hermes       │    └─ miss: bun install + cargo build CLI
+    └─ symlinks .exact/checkout                └─ bun run check:fast
+                                                    ├─ bun test tests/core.test.ts
+  tools/doctor.sh                                   ├─ contract build --json --errors-only
+    └─ checks Bun, Exact, SDK 37.2, NDK,            ├─ contract types --check
+       Hermes, crates, aarch64, adb, libs           └─ forma check .
 
   tools/android-live.sh
     ├─ adb reverse tcp:8765 tcp:8765
-    ├─ bun exact.mjs web (solo servidor)
+    ├─ bun exact.mjs web --port 8765 (server only)
     └─ bun exact.mjs android --run --url http://127.0.0.1:8765/
 ```
 
-- **Build + test en Linux:** `package.json` define un script compuesto `check:linux` que ejecuta `bun exact.mjs linux` seguido de `bun exact.mjs test linux`, evitando ejecutar tests contra un binario Linux desactualizado.
-- **Política de `.gitignore`:** Ignora `.exact/checkout`, cachés locales de build, salidas de Android/Linux y bases `.db` temporales, manteniendo versionados `.exact-version`, `app.contract.d.ts` y `tools/`.
+- **Linux build + test:** [`package.json`](../../package.json) defines `check:linux` (`bun exact.mjs linux && bun exact.mjs test linux tests/shell.test.contract`) so contract tests never run against a stale Linux binary.
+- **[`.gitignore`](../../.gitignore) policy:** Ignores `.exact/`, `node_modules/`, native build outputs (`target/`, `build/`, `dist/`, `*.apk`, `*.aab`, `.gradle/`, `android/`, `linux/`), and temporary `.db` files while tracking [`.exact-version`](../../.exact-version), [`exact.mjs`](../../exact.mjs), [`app.contract.d.ts`](../../app.contract.d.ts), and `tools/`.
 
 ## Alternatives Considered
 
-### Alternative A: Web como plataforma entregable de producto junto a Android
+### Alternative A: Shipping Web as a product target alongside Android
 
-*   **Pros**: Permite probar cambios de UI directo en el navegador sin compilar binario nativo de Linux y amplía el alcance a cualquier sistema con navegador.
-*   **Cons**: Obliga a mantener paridad visual, accesibilidad web (`verify web`), rutas de navegador y almacenamiento del navegador como producto soportado, duplicando superficie de QA cuando el objetivo real es escritorio Linux + móvil Android.
-*   **Reason for Rejection**: *Rejected by author:* Fue un error tipográfico inicial; los targets de producto son Linux y Android. Web queda acotado estrictamente a servidor local de recarga en vivo para Android (`bun exact.mjs web` + `android --run --url`).
+*   **Pros**: Allows testing UI changes directly in a browser without compiling a native Linux binary and broadens reach to any browser device.
+*   **Cons**: Forces maintaining visual parity, web accessibility (`verify web`), browser routing, and browser storage as a supported product, doubling QA surface when the target product is Linux desktop + Android mobile.
+*   **Reason for Rejection**: *Rejected by author:* Initial mention was a typo; product targets are Linux and Android. Web remains strictly a local live-reload development server for Android (`bun exact.mjs web` + `android --run --url`).
 
-### Alternative B: Persistencia local mediante archivos JSON (`storage.fs` + `atomicWriteFile`)
+### Alternative B: Local persistence via JSON files (`storage.fs` + `atomicWriteFile`)
 
-*   **Pros**: Arranque más simple en el primer día sin escribir migraciones ni SQL.
-*   **Cons**: Una lectura seguida de `atomicWriteFile` no es transaccional, obliga a cargar y filtrar toda la colección en memoria para consultas cruzadas (`hoy`, `próximo`, `registro`, búsqueda), y exigiría reescribir toda la capa de datos cuando se incorporen subtareas, etiquetas, cuentas o sincronización.
-*   **Reason for Rejection**: *Rejected by author:* El esquema local debe nacer preparado para escalar a cuentas y sincronización futuras; SQLite con WAL y migraciones versionadas evita una reescritura posterior.
+*   **Pros**: Simpler day-one setup without writing SQL or migrations.
+*   **Cons**: Read-then-`atomicWriteFile` is non-transactional, loads entire collections into memory for cross-view queries (`hoy`, `próximo`, `registro`, search), and forces a full rewrite when subtasks, tags, accounts, or sync arrive.
+*   **Reason for Rejection**: *Rejected by author:* The local schema must be ready to grow into accounts and sync; SQLite with versioned migrations prevents a future rewrite.
 
-### Alternative C: Gestionar `expo/exact` como Git submodule o siguiendo `main` sin fijar commit
+### Alternative C: Managing `expo/exact` as a Git submodule or tracking `main` unpinned
 
-*   **Pros**: Un submodule usa mecanismos nativos de Git sin scripts propios; seguir `main` recibe arreglos de Exact al instante con `git pull`.
-*   **Cons**: Los submódulos agregan fricción operativa (`--recursive`, estados *detached HEAD*) e introducen el árbol entero de Exact dentro del repositorio, contaminando búsquedas. Seguir `main` en un framework pre-1.0 rompe CI y desincroniza local frente a CI sin cambios propios.
-*   **Reason for Rejection**: *Rejected by author:* Se eligió fijar un commit SHA explícito en `.exact-version` junto con `tools/setup-exact.sh` y el enlace gitignored `.exact/checkout`.
+*   **Pros**: A submodule uses native Git tooling without extra scripts; tracking `main` pulls upstream fixes on `git pull`.
+*   **Cons**: Submodules add Git friction (`--recursive`, detached HEAD states) and pull Exact's entire tree into repository searches. Tracking `main` on a pre-1.0 framework breaks CI and causes local/CI drift.
+*   **Reason for Rejection**: *Rejected by author:* Pinning an explicit commit SHA in `.exact-version` with `tools/setup-exact.sh` and the gitignored `.exact/checkout` symlink avoids both problems.
 
-### Alternative D: Compilar APK de Android y binario nativo Linux en GitHub Actions en cada push
+### Alternative D: Building Android APK and native Linux binary on every CI push
 
-*   **Pros**: Detectaría roturas de compilación nativa (NDK, Gradle, librerías Wayland/Vulkan) automáticamente en cada PR.
-*   **Cons**: Multiplica el tiempo y el costo de mantenimiento del CI en la etapa de scaffolding, y aun así no puede ejecutar `verify android` al no disponer del teléfono físico por USB.
-*   **Reason for Rejection**: *Rejected by author:* El CI inicial se acota a chequeos rápidos de contrato, tipos y tema (`contract build`, `contract types --check`, `forma check`).
+*   **Pros**: Catches native compilation regressions (NDK, Gradle, Wayland/Vulkan libs) automatically on every PR.
+*   **Cons**: Multiplies CI runtime and maintenance overhead at the scaffolding stage, while still being unable to run `verify android` without a physical USB device.
+*   **Reason for Rejection**: *Rejected by author:* Initial CI is scoped to fast checks for contract, types, and theme (`contract build`, `contract types --check`, `forma check`).
 
-### Alternative E: Obtener binarios CLI de Exact en CI vía `setup --platform web` o imagen Docker en GHCR
+### Alternative E: Obtaining Exact CLI binaries in CI via `setup --platform web` or a GHCR Docker image
 
-*   **Pros**: `setup --platform web` evita instalar Rust en el runner si existe un prebuilt publicado; una imagen en GHCR no sufre expulsión de caché a los 7 días.
-*   **Cons**: `expo/exact` no publica GitHub Releases y depender de prebuilts externos falla si el SHA fijado en `.exact-version` no tiene artefacto disponible; mantener una imagen Docker en GHCR añade un workflow y un artefacto extra que actualizar cada vez que cambia `.exact-version`.
-*   **Reason for Rejection**: *Rejected by author:* Se eligió compilar las herramientas Rust desde el checkout fijado y cachear los binarios en `actions/cache` usando `hash(.exact-version)` como clave.
+*   **Pros**: `setup --platform web` skips installing Rust if a matching prebuilt exists; a GHCR Docker image avoids 7-day cache eviction.
+*   **Cons**: `expo/exact` does not publish GitHub Releases, so prebuilt availability for an arbitrary SHA is not guaranteed; maintaining a GHCR image adds an extra workflow and artifact whenever `.exact-version` changes.
+*   **Reason for Rejection**: *Rejected by author:* Compiling the Rust CLI tools from the pinned checkout and caching them in `actions/cache` keyed by `hash(.exact-version)` works for any pinned SHA.
 
-### Alternative F: Dejar las 32 especificaciones en `features/` y colocar la app Exact en `app/`
+### Alternative F: Keeping the 32 specs in root `features/` and nesting the Exact app under `app/`
 
-*   **Pros**: No requiere mover ni reescribir rutas relativas en los archivos de documentación existentes.
-*   **Cons**: Añade un nivel adicional (`app/`) a todos los comandos de Exact, rutas de CI y referencias externas de `DESIGN.md`, rompiendo la convención plana de proyecto en raíz.
-*   **Reason for Rejection**: *Rejected by author:* Al ser únicamente documentación, se mueven las 32 specs a `docs/features/` y se deja `features/` en la raíz exclusivamente para módulos Exact.
+*   **Pros**: Avoids moving documentation or rewriting relative links in existing spec files.
+*   **Cons**: Adds an extra directory level (`app/`) to every Exact command, CI path, and `DESIGN.md` external reference.
+*   **Reason for Rejection**: *Rejected by author:* Since the existing files are pure documentation, relocating them to `docs/features/` keeps root `features/` aligned with Exact's flat convention.
 
-### Alternative G: Scaffolding solo con carpetas vacías o tabla temporal `smoke_test` en SQLite
+### Alternative G: Empty folder scaffolding or a throwaway `smoke_test` SQLite table
 
-*   **Pros**: Menos archivos iniciales al no crear `features/shell/` ni `ui_state`.
-*   **Cons**: Carpetas vacías no demuestran que el puente `app.contract` ↔ `app.contract.d.ts` ↔ `data.ts` ↔ SQLite compile y arranque en Linux y Android; una tabla temporal `smoke_test` en la migración `001` queda permanentemente en el historial de esquema.
-*   **Reason for Rejection**: *Rejected during review:* Se adoptó un shell mínimo conectado a la tabla real `ui_state` para verificar lectura/escritura en dispositivo sin ensuciar las migraciones.
+*   **Pros**: Fewer initial files without `features/shell/` or `ui_state`.
+*   **Cons**: Empty folders do not prove that `app.contract` ↔ `app.contract.d.ts` ↔ `data.ts` ↔ SQLite compiles and boots on Linux and Android; a temporary `smoke_test` table in migration `001` permanently pollutes schema history.
+*   **Reason for Rejection**: *Rejected during review:* Adopted a minimal shell wired to the real `ui_state` table to validate on-device persistence without throwaway migrations.
 
 --------------------------------------------------------------------------------
 
 ## Non-Functional Requirements
 
-*   **Reproducibilidad y determinismo de build:** Local y CI deben ejecutar exactamente el mismo commit SHA de `expo/exact` leído desde `.exact-version`, y el runtime de datos (`app.ts`, `core/`) no puede llamar a `Date.now()` ni `Math.random()` para preservar el reloj virtual determinista de los tests de Exact.
-*   **Integridad de datos local:** Toda escritura en SQLite corre bajo `WAL` y `foreign_keys = ON`, con migraciones idempotentes registradas en `_schema_migrations` para evitar estados parciales ante cierres abruptos en móvil.
-*   **Latencia de CI:** Con la caché de `actions/cache` caliente para `.exact-version`, el job de CI debe completar los tres chequeos (`contract build`, `contract types --check`, `forma check`) en menos de 60 segundos.
-*   **Accesibilidad y contraste:** `app.forma` debe pasar `forma check .` sin advertencias de contraste (`forma-contrast`), respetando ≥ 4.5:1 en texto y ≥ 5.3:1 en `AccentColor` sobre `#FFFFFF`. Los adornos de terminal (`// ` y `_`) se marcan con `aria-hidden=true`.
-*   **Seguridad y privacidad:** Ningún dato personal ni secreto se versiona en Git; las bases `.db` de prueba y `.exact/checkout` permanecen en `.gitignore`.
+*   **Build reproducibility and determinism:** Local and CI environments must run the exact `expo/exact` commit SHA from [`.exact-version`](../../.exact-version), and data-layer code ([`app.ts`](../../app.ts), `core/`) must never call `Date.now()` or `Math.random()` so Exact's deterministic virtual test clock remains intact.
+*   **Local data integrity:** SQLite operations run under Exact host-managed `WAL` and `foreign_keys`, with atomic migrations executed via `db.transaction([...])` and recorded in `_schema_migrations` to prevent partial states after abrupt mobile kills.
+*   **CI latency:** With a warm `actions/cache` for [`.exact-version`](../../.exact-version), the CI job must finish `bun run check:fast` in under 60 seconds.
+*   **Accessibility and contrast:** [`app.forma`](../../app.forma) must pass `forma check .` with zero contrast warnings (`forma-contrast`), maintaining ≥ 4.5:1 for text and ≥ 5.3:1 for `AccentColor` on `#FFFFFF`. Decorative terminal glyphs (`// ` and `_`) must carry `aria-hidden=true`.
+*   **Security and privacy:** No personal data or secrets are committed to Git; local `.db` files and `.exact/` remain excluded via [`.gitignore`](../../.gitignore).
 
 --------------------------------------------------------------------------------
 
 ### Additional Resources
 
-*   `DESIGN.md` — Sistema de diseño **Turquesa Terminal** y mapeo base a `app.forma`.
-*   `design/turquesa-terminal.html` — Referencia visual interactiva (Linux + Android, oscuro/claro, sticker sheet).
-*   `docs/features/` (actualmente `features/`) — 32 especificaciones funcionales de Memorigi Web.
-*   `concepts_brief.md` — Resumen de ideación y decisiones acordadas en `/egm-brainstorm`.
+*   [`DESIGN.md`](../../DESIGN.md) — **Turquesa Terminal** design system and base `app.forma` mapping.
+*   [`design/turquesa-terminal.html`](../../design/turquesa-terminal.html) — Interactive visual reference (Linux + Android, dark/light, sticker sheet).
+*   [`docs/features/`](../features/README.md) — 32 Memorigi Web functional specifications.
+*   [`docs/designs/SITEMAP.md`](./SITEMAP.md) — Index of project design documents.
 *   `expo/exact` (`docs/start-here.md`, `docs/recipes/feature-sources.md`, `docs/recipes/forma.md`, `docs/recipes/theme.md`, `docs/recipes/symbols.md`).
 
 ### Future Improvements
 
-*   **Builds nativos en CI:** Agregar un workflow nocturno o manual (`workflow_dispatch`) que compile el APK de Android y el binario de Linux para detectar roturas nativas sin frenar cada PR.
-*   **Capa de sincronización y cuentas:** Incorporar una tabla de outbox/sync y autenticación sobre el esquema ya preparado con UUIDv7, `updated_at` y `deleted_at` una vez que las features locales centrales estén completas.
-*   **Cobertura de `verify android` automatizada:** Evaluar un runner con emulador o dispositivo dedicado si el volumen de PRs crece.
+*   **Native CI builds:** Add a nightly or manual (`workflow_dispatch`) workflow that compiles the Android APK and Linux binary to catch native regressions without slowing down every PR.
+*   **Sync and accounts layer:** Add an outbox/sync table and authentication on top of the UUIDv7, `updated_at`, and `deleted_at` schema once core local features are complete.
+*   **Automated `verify android` coverage:** Evaluate a dedicated emulator or attached device runner if PR volume grows.
 
 --------------------------------------------------------------------------------
 
 ## Detailed Implementation Plan
 
-La implementación se organiza en **4 fases incrementales** con un checkpoint verificable al cierre de cada fase para mantener el repositorio estable en todo momento.
+Implementation is divided into **4 incremental phases**, each ending with a verifiable checkpoint to keep the repository in a working state throughout.
 
 ### Target Files to Create/Modify
 
-#### Fase 1: Reubicación de documentación y bootstrap del entorno Exact
+#### Phase 1: Documentation Relocation & Exact Environment Bootstrap
 
-##### 1. `features/` → `docs/features/` (Move)
+##### 1. `features/` → [`docs/features/`](../features/README.md) (Move)
 
-*   **Type / Scope**: Documentación de especificaciones (32 archivos Markdown en `README.md` y los subdirectorios `01-autenticacion-y-acceso/`, `02-navegacion-y-vistas-principales/`, `03-organizacion-listas-y-grupos/`, `04-tareas-y-edicion/`, `05-gestos-ux-microinteracciones-y-atajos/`, `06-configuracion-y-cuenta/`, `07-integraciones-y-web-vs-movil/`).
-*   **Proposed Changes**: Mover `features/` a `docs/features/` mediante `git mv features docs/features` para preservar el historial y liberar `features/` en la raíz exclusivamente para módulos Exact.
+*   **Type / Scope**: Feature specifications (32 Markdown files across [`docs/features/README.md`](../features/README.md) and subdirectories `01-autenticacion-y-acceso/`, `02-navegacion-y-vistas-principales/`, `03-organizacion-listas-y-grupos/`, `04-tareas-y-edicion/`, `05-gestos-ux-microinteracciones-y-atajos/`, `06-configuracion-y-cuenta/`, `07-integraciones-y-web-vs-movil/`).
+*   **Proposed Changes**: Move `features/` to `docs/features/` via `git mv features docs/features` to preserve history and reserve root `features/` exclusively for Exact modules.
 
-##### 2. `docs/features/README.md` (Modify)
+##### 2. [`docs/features/README.md`](../features/README.md) (Modify)
 
-*   **Type / Scope**: Índice de documentación.
-*   **Proposed Changes**: Reescribir los 31 enlaces absolutos heredados (`file:///home/miguel-ciavato/Documents/agy/memorigi/...`) a rutas relativas (`./01-autenticacion-y-acceso/...`) para que sean válidos en cualquier máquina.
+*   **Type / Scope**: Documentation index.
+*   **Proposed Changes**: Rewrite the 31 legacy absolute links (`file:///home/miguel-ciavato/Documents/agy/memorigi/...`) to relative paths (`./01-autenticacion-y-acceso/...`) so links resolve on any machine.
 
-##### 3. `.gitignore` (Create)
+##### 3. [`.gitignore`](../../.gitignore) (Create)
 
-*   **Type / Scope**: Configuración de Git.
-*   **Proposed Changes**: Ignorar `.exact/` (symlink `.exact/checkout` y archivos temporales de Exact), `node_modules/`, artefactos de build nativos de Linux y Android (`target/`, `build/`, `*.apk`, `.gradle/`) y bases SQLite locales de desarrollo/pruebas (`*.db`, `*.db-wal`, `*.db-shm`). Mantener rastreados en Git `.exact-version`, `exact.mjs`, `app.contract.d.ts` y `tools/`.
+*   **Type / Scope**: Git configuration.
+*   **Proposed Changes**: Ignore `.exact/` (`.exact/checkout` symlink and Exact scratch state), `node_modules/`, native build outputs and generated host dirs (`target/`, `build/`, `dist/`, `*.apk`, `*.aab`, `.gradle/`, `android/`, `linux/`), local SQLite files (`*.db`, `*.db-wal`, `*.db-shm`), and OS/editor files (`.DS_Store`, `*.log`). Keep [`.exact-version`](../../.exact-version), [`exact.mjs`](../../exact.mjs), [`app.contract.d.ts`](../../app.contract.d.ts), and `tools/` tracked in Git.
 
-##### 4. `.exact-version` (Create — Fase 0 Bootstrap)
+##### 4. [`.exact-version`](../../.exact-version) (Create — Phase 0 Bootstrap)
 
-*   **Type / Scope**: Configuración de versión de framework.
-*   **Proposed Changes**: Archivo de una línea con el commit SHA completo (40 caracteres) de `expo/exact` validado en Linux y Android, leído por `tools/setup-exact.sh` y `.github/workflows/ci.yml`. Se genera inicialmente ejecutando `./tools/setup-exact.sh --init` (clona `https://github.com/expo/exact.git`, captura `HEAD` y escribe el SHA en `.exact-version`).
+*   **Type / Scope**: Framework version pin.
+*   **Proposed Changes**: Single-line file storing the full 40-character commit SHA (`65ec8121a7bfd39fd3371753cdd40ee255a034d1`) of `expo/exact`, read by [`tools/setup-exact.sh`](../../tools/setup-exact.sh) and [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). Initialized via `./tools/setup-exact.sh --init` (clones `https://github.com/expo/exact.git`, records `HEAD` SHA).
 
-##### 5. `exact.mjs` (Create)
+##### 5. [`exact.mjs`](../../exact.mjs) (Create)
 
-*   **Type / Scope**: Launcher raíz de Exact (versionado en Git).
-*   **Proposed Changes**: Launcher estándar del proyecto generado por `expo/exact` (`exact new` o copiado en bootstrap) que resuelve `EXACT` / `.exact/checkout` y delega todos los subcomandos `bun exact.mjs <cmd>` al checkout fijado en `.exact-version`.
+*   **Type / Scope**: Root Exact launcher (tracked in Git).
+*   **Proposed Changes**: Standard launcher generated by `exact new` (with local fallback `seed = "../../../.cache/lock-in/exact"` and `commit = "65ec8121a7bfd39fd3371753cdd40ee255a034d1"`) that prioritizes `EXACT` / `.exact/checkout` and delegates all `bun exact.mjs <cmd>` invocations to the pinned checkout.
 
-##### 6. `tools/setup-exact.sh` (Create)
+##### 6. [`tools/setup-exact.sh`](../../tools/setup-exact.sh) (Create)
 
-*   **Type / Scope**: Script de aprovisionamiento local y CI (Bash, ejecutable).
-*   **Proposed Changes**: Verifica la existencia de `bun` en `PATH` (si falta, termina con exit `1` e imprime el comando oficial de instalación). Acepta `--init` para bootstrap inicial (clona `https://github.com/expo/exact.git` en `EXACT_CACHE_DIR`, por defecto `~/.cache/lock-in/exact`, y escribe el SHA de `HEAD` en `.exact-version`). En modo normal lee el SHA de `.exact-version`, clona o actualiza `https://github.com/expo/exact.git` en `EXACT_CACHE_DIR` mediante `git checkout --detach <SHA>`, compila los binarios CLI Rust de Exact si aún no existen en `EXACT_CACHE_DIR` (usando el script/comando de build del checkout), crea el symlink `.exact/checkout` hacia `EXACT_CACHE_DIR` y ejecuta `bun exact.mjs --help` para inicializar enlaces internos.
+*   **Type / Scope**: Local & CI provisioning script (executable Bash).
+*   **Proposed Changes**: Checks for `bun` on `PATH` or `$HOME/.bun/bin` (if missing, exits `1` and prints the official install command). Supports `--init` for initial bootstrap or reads [`.exact-version`](../../.exact-version) normally, clones/checks out `https://github.com/expo/exact.git` at `EXACT_CACHE_DIR` (default `~/.cache/lock-in/exact`) using `git checkout --detach <SHA>`, installs `node_modules` inside `EXACT_CACHE_DIR` (`bun install --frozen-lockfile`), builds the Rust CLI tools (`contract` and `exact-forma`) if absent, and when `CI != "true"` runs `cargo fetch --locked` and installs the `aarch64-linux-android` Hermes bundle when the Android Rust target is installed. Finally creates the `.exact/checkout` symlink to `EXACT_CACHE_DIR` and runs `bun exact.mjs --help` to initialize internal links.
 
-##### 7. `tools/doctor.sh` (Create)
+##### 7. [`tools/doctor.sh`](../../tools/doctor.sh) (Create)
 
-*   **Type / Scope**: Script de diagnóstico de entorno (Bash, ejecutable).
-*   **Proposed Changes**: Verifica prerrequisitos obligatorios (exit `1` si falta alguno): `bun --version`, existencia y coincidencia exacta de SHA en `.exact/checkout`, `rustc` y `cargo`, `rustup target list --installed` conteniendo `aarch64-linux-android`, `${ANDROID_HOME:-$HOME/Android/Sdk}` con NDK y `build-tools`, y los paquetes `pkg-config` de Linux (Wayland/Vulkan/GTK) declarados en el script a partir del checkout fijado en `.exact-version`. Además comprueba `adb devices`: si no hay dispositivo conectado emite advertencia en `stderr` con exit `0`, o falla con exit `1` cuando se invoca con `--require-device`.
+*   **Type / Scope**: Environment diagnostics script (executable Bash).
+*   **Proposed Changes**: Verifies mandatory prerequisites (exiting `1` if any fail): `bun --version`, `.exact/checkout` existence and exact SHA match against `.exact-version`, `rustc` and `cargo`, `rustup target list --installed` containing `aarch64-linux-android`, `${ANDROID_HOME:-$HOME/Android/Sdk}` containing `platforms/android-37.2`, NDK, and `build-tools`, Hermes bundle (`aarch64-linux-android`) and cached Cargo crates via `exact.mjs setup --check --platform android`, and Linux `pkg-config` packages (`wayland-client`, `xkbcommon`, `fontconfig`, `freetype2`). Also checks `adb devices`: emits a warning to `stderr` with exit `0` when no phone is connected, or exits `1` if invoked with `--require-device`.
 
-*   **Checkpoint Fase 1:** `./tools/setup-exact.sh --init` (o sin flag una vez fijado `.exact-version`) y `./tools/doctor.sh` terminan con exit `0`, y `git status` muestra `docs/features/` sin rastros de specs en `features/`.
+*   **Phase 1 Checkpoint:** `./tools/setup-exact.sh --init` (or without flag once [`.exact-version`](../../.exact-version) is set) and `./tools/doctor.sh` exit `0`, and `git status` shows `docs/features/` with no remaining specs in `features/`.
 
 ---
 
-#### Fase 2: Manifiestos, tipografía y tema (`app.forma`)
+#### Phase 2: Manifests, Typography & Theme (`app.forma`)
 
-##### 8. `app.json` (Create)
+##### 8. [`app.json`](../../app.json) (Create)
 
-*   **Type / Scope**: Manifiesto de la aplicación Exact.
-*   **Proposed Changes**: Declarar `name: "Lock-in"`, identificador de paquete `com.lockin.app`, targets habilitados (`["linux", "android"]`), ventana inicial de Linux `1024x700` con mínimo `720x500` (alineado al breakpoint de `DESIGN.md`), fuentes empaquetadas (`assets/fonts/JetBrainsMono-Regular.ttf`, `assets/fonts/JetBrainsMono-Bold.ttf`) y apariencia inicial `dark`.
+*   **Type / Scope**: Exact application manifest.
+*   **Proposed Changes**: Declare `$schema: ".exact/checkout/scripts/app.schema.json"`, `name: "Lock-in"`, `id: "com.lockin.app"`, `userInterfaceStyle: "dark"`, `host.linux.window` with initial size `1024x700` and minimum `720x500` (matching [`DESIGN.md`](../../DESIGN.md)), `host.android: {}`, and `deploy.store.linux: "0"`.
 
-##### 9. `package.json` (Create)
+##### 9. [`package.json`](../../package.json) (Create)
 
-*   **Type / Scope**: Manifiesto de dependencias y scripts del repositorio.
-*   **Proposed Changes**: Configurar nombre `lock-in`, declarar las dependencias locales `@exact/*` apuntando por ruta `file:./.exact/checkout/...` generadas por el scaffold de Exact, y exponer los scripts compuestos:
+*   **Type / Scope**: Repository script manifest.
+*   **Proposed Changes**: Set `"name": "lock-in"`, `"private": true`, `"dependencies": {}` (internal packages are resolved by `exact.mjs` through `.exact/checkout`), and define composite scripts:
     *   `setup`: `./tools/setup-exact.sh`
     *   `doctor`: `./tools/doctor.sh`
     *   `types:gen`: `bun exact.mjs contract types app.contract -o app.contract.d.ts`
     *   `check:fast`: `bun test tests/core.test.ts && bun exact.mjs contract build app.contract --json --errors-only && bun exact.mjs contract types --check app.contract && bun exact.mjs forma check .`
-    *   `check:linux`: `bun exact.mjs linux && bun exact.mjs test linux`
+    *   `check:linux`: `bun exact.mjs linux && bun exact.mjs test linux tests/shell.test.contract`
     *   `dev:android`: `./tools/android-live.sh`
 
-##### 10. `assets/fonts/JetBrainsMono-Regular.ttf`, `assets/fonts/JetBrainsMono-Bold.ttf` y `assets/fonts/OFL.txt` (Create)
+##### 10. [`assets/fonts/JetBrainsMono-Regular.ttf`](../../assets/fonts/JetBrainsMono-Regular.ttf), [`assets/fonts/JetBrainsMono-Bold.ttf`](../../assets/fonts/JetBrainsMono-Bold.ttf), and [`assets/fonts/OFL.txt`](../../assets/fonts/OFL.txt) (Create)
 
-*   **Type / Scope**: Assets tipográficos (JetBrains Mono `v2.304`, licencia SIL OFL-1.1).
-*   **Proposed Changes**: Incluir únicamente los pesos `400` (Regular) y `700` (Bold) definidos en `DESIGN.md` junto con el archivo de licencia `OFL.txt` requerido por OFL-1.1, para acotar el tamaño del APK y asegurar la misma familia tipográfica y pesos en Android y Linux sin depender de fuentes del sistema.
+*   **Type / Scope**: Font assets (JetBrains Mono `v2.304`, SIL OFL-1.1 license).
+*   **Proposed Changes**: Bundle only weights `400` (Regular) and `700` (Bold) defined in [`DESIGN.md`](../../DESIGN.md) alongside [`OFL.txt`](../../assets/fonts/OFL.txt) as required by OFL-1.1, declared in [`app.contract`](../../app.contract#L1-L3) to keep APK size small and provide consistent font family and weights across Android and Linux without relying on system fonts.
 
-##### 11. `app.forma` (Create)
+##### 11. [`app.forma`](../../app.forma) (Create)
 
-*   **Type / Scope**: Archivo de tokens de marca de Exact.
-*   **Proposed Changes**: Definir `forma brand` con `family.mono = "JetBrains Mono", monospace` y la tabla exacta de 14 tokens `light-dark(...)` (anotando `pair=` únicamente en tokens de texto/tinta con contraste ≥ 4.5:1; los bordes UI como `border.checkbox` —3.69:1 sobre `#080D0E`— y superficies no llevan `pair=`):
+*   **Type / Scope**: Exact brand token file.
+*   **Proposed Changes**: Define `forma brand` with `family.mono = "JetBrains Mono", monospace` and the exact 14 `light-dark(...)` tokens below (setting `pair=` only on text/ink tokens ≥ 4.5:1; UI borders like `border.checkbox` — 3.69:1 on `#080D0E` — and surfaces omit `pair=`):
 
 | Token | Light | Dark | `pair=` |
 | :--- | :--- | :--- | :--- |
-| `AccentColor` | `#006B66` | `#007872` | *(evaluado contra `#FFFFFF` por Exact)* |
+| `AccentColor` | `#006B66` | `#007872` | *(checked against `#FFFFFF` by Exact)* |
 | `brand.fill` | `#0A1416` | `#20E0CC` | — |
 | `ink.on-brand` | `#20E0CC` | `#071012` | `pair=brand.fill` |
 | `accent.text` | `#006B66` | `#20E0CC` | `pair=surface.page` |
@@ -398,115 +398,115 @@ La implementación se organiza en **4 fases incrementales** con un checkpoint ve
 | `status.overdue` | `#B8252A` | `#FF6B6B` | `pair=surface.page` |
 | `status.warn` | `#855100` | `#F5B841` | `pair=surface.page` |
 
-##### 12. `DESIGN.md` (Modify)
+##### 12. [`DESIGN.md`](../../DESIGN.md) (Modify)
 
-*   **Type / Scope**: Documentación del sistema de diseño.
-*   **Proposed Changes**: Sincronizar el bloque `forma brand` en la sección `Exact Platform Mapping (Android & Linux)` añadiendo `surface.sidebar` y `border.checkbox` para mantener paridad exacta con `app.forma`.
+*   **Type / Scope**: Design system documentation.
+*   **Proposed Changes**: Sync the `forma brand` block under `Exact Platform Mapping (Android & Linux)` by adding `surface.sidebar` and `border.checkbox` so it matches [`app.forma`](../../app.forma).
 
-*   **Checkpoint Fase 2:** `bun exact.mjs forma check .` termina con exit `0` sin advertencias `forma-contrast` ni errores de tokens o fuentes.
-
----
-
-#### Fase 3: Núcleo compartido (`core/`), shell modular (`features/shell/`) y tests
-
-##### 13. `core/domain/routes.ts` (Create)
-
-*   **Type / Scope**: Módulo TypeScript de dominio compartido.
-*   **Proposed Changes**: Definir `type AppRoute = 'inbox' | 'today' | 'upcoming' | 'lists' | 'logbook'`, `const DEFAULT_ROUTE: AppRoute = 'today'` y `parseAppRoute(raw: string): AppRoute` (devuelve `DEFAULT_ROUTE` ante cualquier valor fuera de la unión).
-
-##### 14. `core/domain/id.ts` (Create)
-
-*   **Type / Scope**: Módulo TypeScript de dominio compartido.
-*   **Proposed Changes**: Implementar el generador **UUIDv7** determinista `createUuidV7(timestampMs: number, entropyBytes: Uint8Array): string` (sin `Date.now()` ni `Math.random()`; exige `Number.isInteger(timestampMs) && timestampMs >= 0` y `entropyBytes.length >= 10` para los 80 bits `rand_a`+`rand_b` de RFC 9562, lanzando `RangeError` ante argumentos inválidos) y el validador `isValidUuidV7(value: string): boolean` (valida estructura canónica, nibble de versión `7` y variante `[89ab]`).
-
-##### 15. `core/db/migrations/001_init.ts` (Create)
-
-*   **Type / Scope**: Migración inicial SQLite.
-*   **Proposed Changes**: Exportar `migration001Init: Migration` (`{ version: 1, name: '001_init', sql: [...] }`) que crea `_schema_migrations (version, name, applied_at)` y `ui_state (key, value, updated_at)`.
-
-##### 16. `core/db/migrations.ts` (Create)
-
-*   **Type / Scope**: Ejecutor de migraciones SQLite.
-*   **Proposed Changes**: Exportar `interface Migration { version: number; name: string; sql: readonly string[] }`, el arreglo ordenado `MIGRATIONS: readonly Migration[] = [migration001Init]` y `async function runMigrations(db: SqliteHandle, appliedAtMs = 0): Promise<void>`. Lee `PRAGMA user_version`, filtra migraciones con `version > currentVersion` en orden ascendente y ejecuta cada una en una transacción (`BEGIN` → ejecuta cada sentencia de `sql[]` → `INSERT INTO _schema_migrations` con `appliedAtMs` → `PRAGMA user_version = <version>` como entero literal, ya que SQLite no admite bind `?` en `PRAGMA` → `COMMIT`). Ante cualquier error ejecuta `ROLLBACK` y relanza la excepción.
-
-##### 17. `core/db/client.ts` (Create)
-
-*   **Type / Scope**: Gestor único de conexión SQLite (`core/db`).
-*   **Proposed Changes**: Exportar `const DB_GRANT = 'sqlite.open app:/data/lock-in.db'` y `async function openAppDb(storage: Storage, nowMs = 0): Promise<SqliteHandle>`. Almacena la promesa del handle en un `WeakMap<Storage, Promise<SqliteHandle>>` para reutilizar la conexión dentro de una misma instancia de `storage` sin contaminar `reload` ni bases efímeras entre tests. En la primera apertura aplica `PRAGMA journal_mode = WAL`, `PRAGMA foreign_keys = ON` y ejecuta `await runMigrations(db, nowMs)`.
-
-##### 18. `features/shell/ui.contract` (Create)
-
-*   **Type / Scope**: Vista Contract del shell vacío (propietaria de las 5 rutas canónicas).
-*   **Proposed Changes**: Declarar `shape UiState { activeRoute: string }`, el recurso `uiState = loadUiState()`, la mutación `routeSaved = saveActiveRoute(route, nowMs)` que refresca `uiState`, y el componente `Shell` con las 5 rutas (`/inbox`, `/today`, `/upcoming`, `/lists`, `/logbook`). En anchos `>= 720px` (Linux) muestra barra lateral (`236px`) con los 4 destinos raíz, la sección de listas y `accent-color` raíz; en `< 720px` (Android) muestra `tablist` inferior de 4 pestañas (`bandeja`, `hoy`, `próximo`, `listas`) con enlace a `registro` dentro de `listas`. Al montar lee `uiState.activeRoute` para posicionar la ruta inicial sin disparar `saveActiveRoute`; la escritura solo ocurre ante acción explícita del usuario (`selectRoute`, recibiendo el timestamp del reloj de Exact). Cada pantalla renderiza título en minúsculas con cursor `_` (`aria-hidden=true`), estado vacío `[ ]` y `testId` fijos (`nav-inbox`, `nav-today`, `nav-upcoming`, `nav-lists`, `nav-logbook`, `view-title`, `empty-state`).
-
-##### 19. `features/shell/data.ts` (Create)
-
-*   **Type / Scope**: Módulo de datos `feature-sources` del shell.
-*   **Proposed Changes**: Exportar `shellGrants = [DB_GRANT]` y `shellSources: Pick<Sources, 'loadUiState' | 'saveActiveRoute'>`. `loadUiState` abre la BD con `openAppDb(storage)` (`nowMs = 0` determinista si dispara `001_init` en lectura fría) y consulta `ui_state WHERE key = 'active_route'`, saneando el resultado con `parseAppRoute`. `saveActiveRoute([route, nowMs])` abre la BD con `openAppDb(storage, nowMs)`, valida con `parseAppRoute(route)` y ejecuta `INSERT ... ON CONFLICT(key) DO UPDATE` sobre `ui_state`.
-
-##### 20. `app.contract` (Create)
-
-*   **Type / Scope**: Punto de entrada Contract raíz.
-*   **Proposed Changes**: Importar `Shell` desde `./features/shell/ui.contract`, declarar el componente raíz `App` y montar `Shell()` aplicando los tokens de `app.forma`.
-
-##### 21. `app.contract.d.ts` (Create — generado)
-
-*   **Type / Scope**: Declaración de tipos de costura Contract ↔ TypeScript.
-*   **Proposed Changes**: Generado mediante `bun run types:gen` (`bun exact.mjs contract types app.contract -o app.contract.d.ts`) y rastreado en Git para que `contract types --check app.contract` en CI detecte desincronizaciones.
-
-##### 22. `app.ts` (Create)
-
-*   **Type / Scope**: Compositor global de fuentes y permisos de Exact.
-*   **Proposed Changes**: Importar `shellSources` y `shellGrants` desde `./features/shell/data.ts`, exportar `grants` deduplicado y unido por salto de línea, componer `const sources: Sources = { ...shellSources }` y exportar `answer: Answer`.
-
-##### 23. `tests/core.test.ts` (Create)
-
-*   **Type / Scope**: Pruebas unitarias (`bun test`) del núcleo compartido.
-*   **Proposed Changes**: Verificar `parseAppRoute` (valores válidos e inválidos → fallback `'today'`), `createUuidV7` e `isValidUuidV7` (determinismo, orden cronológico, formato RFC 9562 y `RangeError` ante `entropyBytes.length < 10` o `timestampMs < 0`) e idempotencia de `runMigrations` al ejecutarse dos veces consecutivas sobre SQLite en memoria.
-
-##### 24. `tests/shell.test.contract` (Create)
-
-*   **Type / Scope**: Suite de pruebas Contract del shell y persistencia SQLite.
-*   **Proposed Changes**: Cubrir: (a) arranque por defecto en `hoy` (`view-title`); (b) cambio a `próximo` (`nav-upcoming`), `clock data` y `reload`, afirmando persistencia en `ui_state`; (c) navegación a `bandeja`, `listas` y `registro` en ancho escritorio (`>= 720px`) y en ancho estrecho (`< 720px`, verificando acceso a `registro` desde `listas`); y (d) caso borde de ruta inválida en `ui_state` retornando a `hoy`.
-
-*   **Checkpoint Fase 3:** `bun run check:fast` y `bun run check:linux` terminan con exit `0`.
+*   **Phase 2 Checkpoint:** `bun exact.mjs forma check .` exits `0` with no `forma-contrast` warnings or missing tokens/fonts.
 
 ---
 
-#### Fase 4: Live-reload Android USB, CI y guía para agentes
+#### Phase 3: Shared Core (`core/`), Modular Shell (`features/shell/`), and Tests
 
-##### 25. `tools/android-live.sh` (Create)
+##### 13. [`core/domain/routes.ts`](../../core/domain/routes.ts) (Create)
 
-*   **Type / Scope**: Script de desarrollo en vivo para Android por USB (Bash, ejecutable).
-*   **Proposed Changes**: Comprueba dispositivo activo en `adb devices`, configura `adb reverse tcp:${PORT:-8765} tcp:${PORT:-8765}`, inicia `bun exact.mjs web` propagando el puerto `${PORT:-8765}` (mediante el flag o variable soportada por Exact), espera en un bucle acotado a que `127.0.0.1:${PORT:-8765}` acepte conexiones TCP antes de ejecutar `bun exact.mjs android --run --url http://127.0.0.1:${PORT:-8765}/`, y en el `trap` de `SIGINT`/`SIGTERM` detiene el servidor web y ejecuta `adb reverse --remove tcp:${PORT:-8765}`.
+*   **Type / Scope**: Shared TypeScript domain module.
+*   **Proposed Changes**: Define `type AppRoute = 'inbox' | 'today' | 'upcoming' | 'lists' | 'logbook'`, `const DEFAULT_ROUTE: AppRoute = 'today'`, and `parseAppRoute(raw: string): AppRoute` (normalizes via `trim().toLowerCase()` and returns `DEFAULT_ROUTE` for any unrecognized value).
 
-##### 26. `.github/workflows/ci.yml` (Create)
+##### 14. [`core/domain/id.ts`](../../core/domain/id.ts) (Create)
 
-*   **Type / Scope**: Pipeline de CI en GitHub Actions.
-*   **Proposed Changes**: Disparar en `push` a `main` y `pull_request`. Pasos: `actions/checkout`, instalar Bun y Rust, leer `.exact-version`, restaurar/guardar `actions/cache` sobre `path: ~/.cache/lock-in/exact` con clave `exact-tools-linux-${{ hashFiles('.exact-version') }}`, ejecutar `./tools/setup-exact.sh` (compilando los binarios CLI solo en cache miss) y ejecutar `bun run check:fast`.
+*   **Type / Scope**: Shared TypeScript domain module.
+*   **Proposed Changes**: Implement the deterministic **UUIDv7** generator `createUuidV7(timestampMs: number, entropyBytes: Uint8Array): string` (no `Date.now()` or `Math.random()`; requires `Number.isInteger(timestampMs) && timestampMs >= 0 && timestampMs <= 0xffffffffffff` and `entropyBytes.length >= 10` for the 80 `rand_a`+`rand_b` bits in RFC 9562, throwing `RangeError` on invalid input) and validator `isValidUuidV7(value: string): boolean` (verifies canonical format, version nibble `7`, and variant `[89ab]`).
 
-##### 27. `AGENTS.md` (Create)
+##### 15. [`core/db/migrations/001_init.ts`](../../core/db/migrations/001_init.ts) (Create)
 
-*   **Type / Scope**: Guía operativa del repositorio para agentes.
-*   **Proposed Changes**: Documentar las plataformas objetivo (`linux`, `android`; Web solo live-reload), el patrón obligatorio `features/<modulo>/ui.contract` + `data.ts`, las 4 invariantes de esquema SQLite en `core/db`, los comandos de verificación (`bun run check:fast`, `bun run check:linux`, `bun run dev:android`) y la regla de mantener `docs/features/` como documentación de solo lectura (sin código fuente).
+*   **Type / Scope**: Initial SQLite migration.
+*   **Proposed Changes**: Export `migration001Init: Migration` (`{ version: 1, name: '001_init', sql: [...] }`) creating `_schema_migrations (version, name, applied_at)` and `ui_state (key, value, updated_at)`.
 
-*   **Checkpoint Fase 4:** Smoke test Android USB completo + workflow de GitHub Actions con exit `0`.
+##### 16. [`core/db/migrations.ts`](../../core/db/migrations.ts) (Create)
+
+*   **Type / Scope**: SQLite migration runner.
+*   **Proposed Changes**: Export `interface Migration { version: number; name: string; sql: readonly string[] }`, `interface SqliteHandle`, ordered array `MIGRATIONS: readonly Migration[] = [migration001Init]`, and `async function runMigrations(db: SqliteHandle, appliedAtMs = 0): Promise<void>`. Reads `PRAGMA user_version`, filters migrations with `version > currentVersion` in ascending order, and runs each inside `await db.transaction(commands)` (`sql[]`, `INSERT OR IGNORE INTO _schema_migrations` with `appliedAtMs`, and integer literal `PRAGMA user_version = <version>`, adhering to Exact's SQLite authorizer which forbids manual `BEGIN`/`COMMIT`/`ROLLBACK`).
+
+##### 17. [`core/db/client.ts`](../../core/db/client.ts) (Create)
+
+*   **Type / Scope**: Single SQLite connection manager (`core/db`).
+*   **Proposed Changes**: Export `const DB_PATH = 'app:/data/lock-in.db'`, `const DB_GRANT = 'sqlite.open app:/data/lock-in.db'`, and `openAppDb(storage: Storage, nowMs = 0): Promise<SqliteHandle>`. Caches the opening promise in a `WeakMap<Storage, Promise<SqliteHandle>>` so connections are reused per `Storage` instance (evicting on failure) without leaking across `reload` or test isolation. Runs `await runMigrations(db, nowMs)` on first open; Exact's SQLite host manages `WAL` and `foreign_keys` automatically.
+
+##### 18. [`features/shell/ui.contract`](../../features/shell/ui.contract) (Create)
+
+*   **Type / Scope**: Empty shell Contract view (Linux/Android chrome and persisted state).
+*   **Proposed Changes**: Declare `shape UiState { activeRoute: string }`, `shape SaveReply { ok: bool }`, `shape Clock`, `shape Viewport`, resources `uiState = loadUiState()`, `clock = exactTime()`, and `viewport = exactViewport()`, mutation `routeSaved = saveActiveRoute(route, nowMs)` refreshing `uiState`, and component `Shell` (`props`: `currentRoute`, `userNavigated`, `onNavigate`). When `viewport.width == 0 or viewport.width >= 720` (Linux desktop), renders the `14.75rem` sidebar with the 4 root destinations and `// LISTAS` section; below `720px` (Android), renders the 4-tab bottom `tablist` (`bandeja`, `hoy`, `próximo`, `listas`, height `78`) with a `registro` link inside `listas`. On initial load, reads `uiState.activeRoute` without triggering `saveActiveRoute`; writes occur only on explicit `selectRoute(route)` actions (passing `clock.epochAtZero + performanceNow()`). Each screen renders a lowercase heading with static `_` cursor (`aria-hidden=true`), `[ ]` empty state, and fixed `testId`s (`sidebar`, `bottom-tabs`, `nav-inbox`, `nav-today`, `nav-upcoming`, `nav-lists`, `nav-logbook`, `view-title`, `empty-state`).
+
+##### 19. [`features/shell/data.ts`](../../features/shell/data.ts) (Create)
+
+*   **Type / Scope**: Shell `feature-sources` data module.
+*   **Proposed Changes**: Export `shellGrants = DB_GRANT` (`string`) and `shellSources: Pick<Sources, 'loadUiState' | 'saveActiveRoute'>`. `loadUiState` opens the DB with `openAppDb(storage, 0)` and queries `ui_state WHERE key = 'active_route'`, sanitizing with `parseAppRoute` (catching `error.code === 'bake'` during Exact's compile-time bake to return `{ activeRoute: DEFAULT_ROUTE }`). `saveActiveRoute([route, nowMs])` opens the DB with `openAppDb(storage, ts)`, validates with `parseAppRoute(route)`, and upserts into `ui_state` (`INSERT ... ON CONFLICT(key) DO UPDATE`).
+
+##### 20. [`app.contract`](../../app.contract) (Create)
+
+*   **Type / Scope**: Root Contract entry point.
+*   **Proposed Changes**: Declare `font "JetBrains Mono"` (`400` and `700`), import `Shell` from [`./features/shell/ui.contract`](../../features/shell/ui.contract), declare the 5 routes in `routes nav` (`today "/"`, `inbox "/inbox"`, `upcoming "/upcoming"`, `lists "/lists"`, `logbook "/logbook"`), define `component App` (managing `userNavigated`, `replace(nav, routePath(route))`, and `go(nav, url)`), and mount `Shell(...)` inside `main` with `accent-color="AccentColor"`, `background-color="surface.page"`, `color="text.primary"`, and `font-family="family.mono"`.
+
+##### 21. [`app.contract.d.ts`](../../app.contract.d.ts) (Create — generated)
+
+*   **Type / Scope**: Contract ↔ TypeScript seam type declarations.
+*   **Proposed Changes**: Generated via `bun run types:gen` (`bun exact.mjs contract types app.contract -o app.contract.d.ts`) and tracked in Git so CI (`contract types --check app.contract`) detects drift.
+
+##### 22. [`app.ts`](../../app.ts) (Create)
+
+*   **Type / Scope**: Global Exact sources and grants composer.
+*   **Proposed Changes**: Import `shellSources` and `shellGrants` from [`./features/shell/data.ts`](../../features/shell/data.ts), export `grants = [shellGrants].join('\n')`, compose `const sources: Sources = { ...shellSources }`, and export `answer: Answer`.
+
+##### 23. [`tests/core.test.ts`](../../tests/core.test.ts) (Create)
+
+*   **Type / Scope**: Unit tests (`bun test`) for the shared core.
+*   **Proposed Changes**: Verify `parseAppRoute` (valid inputs and invalid fallback to `'today'`), `createUuidV7` and `isValidUuidV7` (determinism, chronological ordering, RFC 9562 format, and `RangeError` on `entropyBytes.length < 10` or invalid `timestampMs`), and idempotency of `runMigrations` when invoked twice consecutively against in-memory SQLite (`bun:sqlite`).
+
+##### 24. [`tests/shell.test.contract`](../../tests/shell.test.contract) (Create)
+
+*   **Type / Scope**: Contract E2E test suite for shell navigation and SQLite persistence.
+*   **Proposed Changes**: Cover: (a) default startup on `hoy` (`view-title`, `empty-state`, `sidebar`); (b) switching to `próximo` (`nav-upcoming`), `clock data`, and `reload`, asserting persistence in `ui_state`; (c) navigating all routes on desktop width (`1024x700`); and (d) rendering `bottom-tabs` on narrow width (`390x844`) and reaching `registro` from `listas`.
+
+*   **Phase 3 Checkpoint:** `bun run check:fast` and `bun run check:linux` exit `0`.
+
+---
+
+#### Phase 4: Android USB Live-Reload, CI & Agent Guide
+
+##### 25. [`tools/android-live.sh`](../../tools/android-live.sh) (Create)
+
+*   **Type / Scope**: Android USB live-reload script (executable Bash).
+*   **Proposed Changes**: Verifies an active device in `adb devices`, sets up `adb reverse tcp:${PORT:-8765} tcp:${PORT:-8765}`, starts `bun exact.mjs web --port "$PORT"`, polls `127.0.0.1:${PORT}` in a bounded loop until ready before launching `bun exact.mjs android --run --url http://127.0.0.1:${PORT}/`, and cleans up both the web server and `adb reverse --remove tcp:${PORT}` via `trap` on `EXIT`/`INT`/`TERM`.
+
+##### 26. [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) (Create)
+
+*   **Type / Scope**: GitHub Actions CI pipeline.
+*   **Proposed Changes**: Triggers on `push` to `main` and `pull_request`. Runs `actions/checkout@v4`, installs Bun (`oven-sh/setup-bun@v2`) and Rust (`dtolnay/rust-toolchain@stable`), restores/saves `actions/cache@v4` on `path: ~/.cache/lock-in/exact` with key `exact-tools-linux-${{ hashFiles('.exact-version') }}`, runs `./tools/setup-exact.sh` (building CLI binaries only on cache miss), and runs `bun run check:fast`.
+
+##### 27. [`AGENTS.md`](../../AGENTS.md) (Create)
+
+*   **Type / Scope**: Repository agent guide.
+*   **Proposed Changes**: Documents target platforms (`linux`, `android`; Web live-reload only), the `features/<module>/ui.contract` + `data.ts` module pattern, Hermes and SQLite constraints (`db.transaction([...])` and the 4 sync-ready table invariants), verification commands (`bun run check:fast`, `bun run check:linux`, `bun run dev:android`), and the rule keeping [`docs/features/`](../features/README.md) as read-only documentation.
+
+*   **Phase 4 Checkpoint:** Android USB smoke test and GitHub Actions workflow both exit `0`.
 
 ### Verification Plan
 
-*   **Setup & Toolchain (`doctor`):** Ejecutar `./tools/setup-exact.sh && ./tools/doctor.sh --require-device` y confirmar exit `0` con Bun, `.exact/checkout` en el SHA exacto de `.exact-version`, Android SDK/NDK, `aarch64-linux-android`, librerías Linux y dispositivo `adb` detectado.
-*   **Unit Tests, Static Analysis, Contract & Theme (Local y CI):** Ejecutar `bun run check:fast`:
-    *   `bun test tests/core.test.ts` termina con exit `0`.
-    *   `bun exact.mjs contract build app.contract --json --errors-only` devuelve `[]` y exit `0`.
-    *   `bun exact.mjs contract types --check app.contract` termina con exit `0`.
-    *   `bun exact.mjs forma check .` termina con exit `0` sin advertencias `forma-contrast` ni tokens faltantes.
-*   **Linux Build & Automated Tests:** Ejecutar `bun run check:linux` (`bun exact.mjs linux` + `bun exact.mjs test linux`) y confirmar que `tests/shell.test.contract` termina con exit `0`. Capturar `.exact/linux-shell.png` con `bun exact.mjs agent linux "screenshot .exact/linux-shell.png"` y verificar mediante inspección visual que aplica los colores de `app.forma` (tema Turquesa Terminal) y la tipografía `JetBrains Mono`.
+*   **Setup & Toolchain (`doctor`):** Run `./tools/setup-exact.sh && ./tools/doctor.sh --require-device` and confirm exit `0` with Bun, `.exact/checkout` matching [`.exact-version`](../../.exact-version), Android SDK (`android-37.2`)/NDK, `aarch64-linux-android`, Hermes bundle, Cargo crates, Linux libraries, and an attached `adb` device.
+*   **Unit Tests, Static Analysis, Contract & Theme (Local & CI):** Run `bun run check:fast`:
+    *   [`tests/core.test.ts`](../../tests/core.test.ts) exits `0`.
+    *   `bun exact.mjs contract build app.contract --json --errors-only` outputs `[]` and exits `0`.
+    *   `bun exact.mjs contract types --check app.contract` exits `0`.
+    *   `bun exact.mjs forma check .` exits `0` with no `forma-contrast` warnings or missing tokens.
+*   **Linux Build & Automated Tests:** Run `bun run check:linux` (`bun exact.mjs linux` + `bun exact.mjs test linux tests/shell.test.contract`) and confirm exit `0`. Capture `.exact/linux-shell.png` via `bun exact.mjs agent linux "screenshot .exact/linux-shell.png"` and visually verify [`app.forma`](../../app.forma) colors (Turquesa Terminal) and `JetBrains Mono`.
 *   **Android Physical Device (USB) E2E Smoke Test & Verification:**
-    *   Compilar e instalar el APK en el teléfono conectado por USB y levantar recarga en vivo con `./tools/android-live.sh` (`adb reverse`).
-    *   Navegar a `próximo` en la barra inferior, forzar el cierre de la app en el teléfono, reabrir y verificar que inicia en `próximo` (confirmando la persistencia en SQLite `ui_state` del dispositivo).
-    *   Editar un texto en `features/shell/ui.contract` y verificar recarga en vivo en el teléfono sin recompilar el APK.
-    *   Ejecutar `bun exact.mjs verify android` (light/dark, `fontScale >= 1.3`, `tree --ax`) sobre el teléfono conectado y confirmar ausencia de hallazgos bloqueantes.
-*   **CI Workflow Verification:** Abrir un PR o push inicial y comprobar en GitHub Actions que el primer run compila y cachea `~/.cache/lock-in/exact` por `.exact-version`, y que un re-run consecutivo completa `bun run check:fast` en menos de 60 segundos desde caché.
+    *   Build and install the APK onto the USB-connected phone and start live-reload via [`./tools/android-live.sh`](../../tools/android-live.sh) (`adb reverse`).
+    *   Switch to `próximo` in the bottom tab bar, force-stop the app on the phone, reopen it, and confirm it launches directly on `próximo` (verifying persistence in the device's `ui_state` SQLite table).
+    *   Edit copy in [`features/shell/ui.contract`](../../features/shell/ui.contract) and verify live reload on the phone without rebuilding the APK.
+    *   Run `bun exact.mjs verify android` (light/dark, `fontScale >= 1.3`, `tree --ax`) against the connected device and confirm zero blocking findings.
+*   **CI Workflow Verification:** Push to GitHub or open a PR and confirm in GitHub Actions ([`ci.yml`](../../.github/workflows/ci.yml)) that the first run builds and caches `~/.cache/lock-in/exact` by [`.exact-version`](../../.exact-version), and a consecutive re-run completes `bun run check:fast` in under 60 seconds from cache.
 
 --------------------------------------------------------------------------------
 
