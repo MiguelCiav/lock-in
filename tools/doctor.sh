@@ -87,10 +87,15 @@ else
   fail "rustup: missing"
 fi
 
-# 4. Android SDK, NDK, build-tools
+# 4. Android SDK, platform 37.2, NDK, build-tools & Hermes bundle
 ANDROID_SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
 if [ -d "$ANDROID_SDK" ]; then
   ok "Android SDK: $ANDROID_SDK"
+  if [ -d "$ANDROID_SDK/platforms/android-37.2" ]; then
+    ok "Android SDK platform: android-37.2"
+  else
+    fail "Android SDK platform: android-37.2 missing under $ANDROID_SDK/platforms (install 'platforms;android-37.2' via Android Studio SDK Manager or sdkmanager)"
+  fi
   if [ -d "$ANDROID_SDK/ndk" ] && [ -n "$(ls -A "$ANDROID_SDK/ndk" 2>/dev/null)" ]; then
     ok "Android NDK: $(ls "$ANDROID_SDK/ndk" | tail -n 1)"
   else
@@ -103,6 +108,20 @@ if [ -d "$ANDROID_SDK" ]; then
   fi
 else
   fail "Android SDK: not found at $ANDROID_SDK"
+fi
+
+if [ -x "$CHECKOUT_LINK/scripts/exact.mjs" ] && command -v bun >/dev/null 2>&1; then
+  EXACT_ANDROID_CHECK="$(bun "$CHECKOUT_LINK/scripts/exact.mjs" setup --check --platform android 2>&1 || true)"
+  if printf '%s\n' "$EXACT_ANDROID_CHECK" | grep -q "^ok .*Hermes bundle (aarch64-linux-android)"; then
+    ok "Hermes bundle: aarch64-linux-android installed"
+  else
+    fail "Hermes bundle: aarch64-linux-android missing (run ./tools/setup-exact.sh)"
+  fi
+  if printf '%s\n' "$EXACT_ANDROID_CHECK" | grep -q "^ok .*Cargo crates:"; then
+    ok "Cargo crates: Exact locked crates cached"
+  else
+    fail "Cargo crates: Exact locked crates missing (run ./tools/setup-exact.sh)"
+  fi
 fi
 
 # 5. Linux system libraries (pkg-config)

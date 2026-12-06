@@ -83,6 +83,28 @@ if [ ! -x "$EXACT_CACHE_DIR/target/debug/contract" ] || [ ! -x "$EXACT_CACHE_DIR
   (cd "$EXACT_CACHE_DIR" && cargo build -q --manifest-path "$EXACT_CACHE_DIR/Cargo.toml" -p contract -p exact-forma)
 fi
 
+# Local development needs Exact's locked Cargo crates (for web/android offline metadata)
+# and the pinned aarch64-linux-android Hermes bundle for TypeScript on Android.
+if [ "${CI:-}" != "true" ]; then
+  echo "Fetching Exact locked Cargo crates..."
+  cargo fetch --locked --manifest-path "$EXACT_CACHE_DIR/Cargo.toml"
+  if command -v rustup >/dev/null 2>&1; then
+    TOOLCHAIN_CHANNEL=""
+    if [ -f "$EXACT_CACHE_DIR/rust-toolchain.toml" ]; then
+      TOOLCHAIN_CHANNEL="$(sed -n 's/^channel *= *"\([^"]*\)".*/\1/p' "$EXACT_CACHE_DIR/rust-toolchain.toml" | head -n 1)"
+    fi
+    if [ -n "$TOOLCHAIN_CHANNEL" ]; then
+      TARGETS="$(rustup target list --toolchain "$TOOLCHAIN_CHANNEL" --installed 2>/dev/null || true)"
+    else
+      TARGETS="$(rustup target list --installed 2>/dev/null || true)"
+    fi
+    if printf '%s\n' "$TARGETS" | grep -qx "aarch64-linux-android"; then
+      echo "Ensuring aarch64-linux-android Hermes bundle..."
+      cargo run --locked --manifest-path "$EXACT_CACHE_DIR/vendor/ibex/crates/hermes-lean-sys-installer/Cargo.toml" -- --target aarch64-linux-android
+    fi
+  fi
+fi
+
 # Create .exact/checkout symlink
 mkdir -p "$ROOT_DIR/.exact"
 ln -sfn "$EXACT_CACHE_DIR" "$ROOT_DIR/.exact/checkout"
