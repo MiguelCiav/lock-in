@@ -68,12 +68,11 @@ The user wants to adopt **Memorigi Mobile's minimalist, gesture-driven navigatio
 ---
 
 ### P3 — Pending Device & CI Verifications
-These were intentionally deferred from the scaffolding phase:
-- [ ] **Install & test APK on physical Android device (MIUI/HyperOS):**
-  - Connect USB device (verify via `adb devices`), ensure screen is unlocked and Developer Options → *"Install via USB"* is enabled.
-  - Install existing APK: `adb install -r target/android/app/outputs/apk/release/app-release.apk` (or rebuild/live-reload via `bun run dev:android`).
-  - Confirm app launches cleanly, connects to `127.0.0.1:8765`, and persists SQLite data across restarts.
-- [ ] **Run Exact Android verification:**
-  - `bun exact.mjs verify android` (light/dark, `fontScale >= 1.3`, `tree --ax`) once the mobile Hub navigation is in place.
+- [x] **Install & test APK on physical Android device (MIUI/HyperOS `2201116TG` / `LF6DTOFYCYBQXSAI`):**
+  - Updated release APK compiled and installed (`target/android/app/outputs/apk/release/app-release.apk`).
+  - Confirmed app launches cleanly into `bandeja` modal over Hub, dismisses to Hub via Back, navigates modules/lists, and persists `ui_state.active_route` across cold relaunch (`bun exact.mjs test android tests/shell.test.contract`: 3/3 passed).
+- [x] **Run Exact Android verification:**
+  - `bun exact.mjs verify android` passed cleanly (`verify: clean in 33.9 s`, 3/3 `on android` tests passed, real-time relaunch verified, light/dark + Hub + `listas` + `próximo` screenshots inspected in `.exact/verify/`).
+  - Note: `font_scale >= 1.3` could not be toggled from `adb shell` (`SecurityException: WRITE_SETTINGS` on MIUI/HyperOS) — verify manually in Android Display → Font size if needed, and restart live-reload dev loop anytime via `bun run dev:android`.
 - [ ] **Verify GitHub Actions CI:**
-  - Confirm `.github/workflows/ci.yml` passes on `main` (`fast` and `linux` jobs).
+  - Push `main` to `origin/main` and confirm `.github/workflows/ci.yml` passes (`fast` and `linux` jobs).

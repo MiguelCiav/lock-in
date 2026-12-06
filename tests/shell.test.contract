@@ -76,3 +76,47 @@ test "supports long-tap context menu on module FAB"
   expect tree has "fab-menu-heading"
   tap "fab-menu-heading"
   expect text "module-status" == "añadir encabezado"
+
+test "android launches into bandeja modal over hub and dismisses via back" on android
+  clock data
+  clock settle
+  expect tree missing "sidebar"
+  expect tree missing "bottom-tabs"
+  expect tree has "mobile-module-inbox"
+  expect text "view-title" == "bandeja"
+  back
+  clock settle
+  expect tree has "mobile-hub"
+  expect tree missing "mobile-module-inbox"
+  expect tree has "hub-smart-views"
+  expect tree has "hub-fab-add"
+
+test "android persists selected route in ui_state across cold relaunch" on android
+  clock data
+  clock settle
+  back
+  clock settle
+  tap "hub-nav-upcoming"
+  clock data
+  clock settle
+  expect text "view-title" == "próximo"
+  reload
+  clock data
+  clock settle
+  expect tree has "mobile-module-upcoming"
+  expect text "view-title" == "próximo"
+
+test "android opens lists and supports long-tap context menu on FAB" on android
+  clock data
+  clock settle
+  back
+  clock settle
+  tap "hub-list-personal"
+  clock data
+  clock settle
+  expect tree has "mobile-module-lists"
+  expect text "view-title" == "listas"
+  tap "module-fab-add" contextmenu
+  expect tree has "fab-menu-heading"
+  tap "fab-menu-heading"
+  expect text "module-status" == "añadir encabezado"
