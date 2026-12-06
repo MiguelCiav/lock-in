@@ -2,7 +2,11 @@ import { Database as BunSqlite } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 import { runMigrations, type SqliteHandle } from '../core/db/migrations.ts';
 import { createUuidV7, isValidUuidV7 } from '../core/domain/id.ts';
-import { DEFAULT_ROUTE, parseAppRoute } from '../core/domain/routes.ts';
+import {
+  DEFAULT_MOBILE_ROUTE,
+  DEFAULT_ROUTE,
+  parseAppRoute,
+} from '../core/domain/routes.ts';
 
 function createInMemorySqliteHandle(): {
   handle: SqliteHandle;
@@ -35,12 +39,14 @@ function createInMemorySqliteHandle(): {
 
 describe('core/domain/routes', () => {
   test('accepts all canonical routes', () => {
+    expect(parseAppRoute('hub')).toBe('hub');
     expect(parseAppRoute('inbox')).toBe('inbox');
     expect(parseAppRoute('today')).toBe('today');
     expect(parseAppRoute('upcoming')).toBe('upcoming');
     expect(parseAppRoute('lists')).toBe('lists');
     expect(parseAppRoute('logbook')).toBe('logbook');
     expect(parseAppRoute('  UPCOMING  ')).toBe('upcoming');
+    expect(DEFAULT_MOBILE_ROUTE).toBe('inbox');
   });
 
   test('falls back to DEFAULT_ROUTE (today) on invalid input', () => {

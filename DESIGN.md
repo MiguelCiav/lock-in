@@ -144,7 +144,10 @@ typography:
 El espaciado sigue una **escala estricta de base `4px` / `8px`**, adaptando la estructura de navegación a las convenciones nativas de cada plataforma:
 
 - **Escritorio Linux (ancho ≥ `720px`):** Disposición de **dos paneles** con barra lateral fija (`236px`) para vistas inteligentes (`bandeja`, `hoy`, `próximo`, `registro`), grupos colapsables y listas personalizadas, más área principal fluida con margen horizontal de `24px`. En vistas detalle o edición dividida se activa `navigationSplit="split"`.
-- **Android (móvil estrecho, `360dp`–`430dp`):** Columna única con **barra de navegación inferior** de 4 destinos principales (`bandeja`, `hoy`, `próximo`, `listas`, altura `78px` / zona de sistema gestionada por Exact), cabecera superior compacta y margen horizontal de `16px`. El panel `listas` da acceso a grupos, listas personalizadas y `registro`.
+- **Android (móvil estrecho, `< 720px` / `360dp`–`430dp`):** Navegación minimalista dirigida por gestos basada en **Hub + hoja modal a pantalla completa** (sin barra de pestañas inferior, eliminando cromo persistente en pantalla), preservando estrictamente la geometría recta (`0px`/`2px`) de *Turquesa Terminal*:
+  - **Ruta base (`hub` / Dashboard):** Barra superior con ícono de búsqueda a la izquierda y ajustes a la derecha (sin avatar ni cromo de cuenta, estrictamente local-first), fila de **4 botones cuadrados (`2px`) de solo ícono** con `aria-label` obligatorio (`bandeja`, `hoy`, `próximo`, `registro`), cuadrícula de **listas del usuario** en tarjetas `2px` con ícono, nombre y contador numérico tabular de tareas pendientes, y un único **FAB `+` (`2px`) centrado abajo** para crear una nueva lista.
+  - **Vista de módulo / lista (hoja modal sobre el Hub):** La app abre directamente en `bandeja` presentada sobre el Hub mediante `navigationPresentation="modal"`, `navigationDetent="large"` y `navigationFullSizeContent="true"` (hoja nativa de Material 3 que se extiende bajo la barra de estado). Tocar cualquier vista inteligente o tarjeta de lista en el Hub desliza el módulo hacia arriba a pantalla completa; **arrastrar hacia abajo (pull-down)** o usar el gesto **Atrás** del sistema descarta el módulo y revela el Hub debajo.
+  - **Estructura interna del módulo:** Cabecera centrada (ícono, título en minúsculas con cursor `_` estático, contador sutil de pendientes y botón de menú `...`), estado vacío minimalista (`[ ]`) y un único **FAB `+` (`2px`) centrado abajo** para crear tareas, con soporte de **pulsación larga (`contextPopover` / `contextmenu`)** para acciones secundarias (como crear encabezados u opciones del elemento).
 - **Áreas seguras e insets:** Exact gestiona los bordes del sistema (`edges`), el teclado virtual y las barras nativas; nunca se codifican paddings fijos para la barra de estado o gestos.
 - **Anchos escalables:** Todo contenedor de texto evita `width` o `max-width` fijos en `px` que recorten contenido al aumentar el tamaño de fuente (`lower-text-px-width`), prefiriendo `flex=1` con `min-width=0` o cotas en `rem`.
 
@@ -161,7 +164,7 @@ spacing:
       columns: 4
       gutter: 12px
       margin: 16px
-      navbar-height: 78px
+      fab-size: 52px
     desktop:
       columns: 12
       gutter: 24px
@@ -388,7 +391,7 @@ theme
 | Aspecto | Android (host pintado Material 3) | Linux (host pintado escritorio) |
 | :--- | :--- | :--- |
 | **Acento raíz** | `AccentColor` en `app.forma` siembra todo el esquema M3. | Definir además `accent-color` en la raíz para teñir controles. |
-| **Navegación principal** | `tablist` inferior (4 pestañas: `bandeja`, `hoy`, `próximo`, `listas`). | Barra lateral fija (`236px`) con vistas inteligentes, grupos y listas. |
-| **Filas de lista** | `list` nativo sin líneas entre filas; swipe para eliminar y long-press para menú. | `list` con línea de `1px` entre filas; hover revela papelera y `⋮`, click derecho abre menú contextual. |
-| **Encabezado (`header`)** | Solo `h1`, subtítulo plano y botones (evitar readouts complejos en la barra). | Dibuja el `header` tal cual escrito; soporta atajos (`Double Shift` para búsqueda global, `Ctrl+Click` / `Shift+Click`). |
+| **Navegación principal** | Hub base + módulos en hoja modal a pantalla completa (`navigationPresentation="modal"`, `navigationDetent="large"`, `navigationFullSizeContent="true"`, sin `tablist` inferior). Pull-down o Atrás revelan el Hub. | Barra lateral fija (`236px`) con vistas inteligentes, grupos y listas. |
+| **Filas de lista** | `list` nativo sin líneas entre filas; swipe para eliminar y long-press (`contextPopover` / `contextmenu`) para menú. | `list` con línea de `1px` entre filas; hover revela papelera y `⋮`, click derecho abre menú contextual. |
+| **Encabezado (`header`)** | En el Hub: barra superior de solo íconos (búsqueda y ajustes). En módulos: cabecera centrada propia (`navigationBar="none"`) con ícono, título minúsculas + `_`, contador y menú `...`. | Dibuja el `header` tal cual escrito; soporta atajos (`Double Shift` para búsqueda global, `Ctrl+Click` / `Shift+Click`). |
 | **Verificación Exact** | `bun exact.mjs forma check .` + `bun exact.mjs verify android` (light/dark, `fontScale >= 1.3`, `tree --ax`). | `bun exact.mjs forma check .` + `bun exact.mjs linux` + `bun exact.mjs test linux` + `agent linux`. |

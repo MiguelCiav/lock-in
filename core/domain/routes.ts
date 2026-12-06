@@ -1,8 +1,16 @@
-export type AppRoute = 'inbox' | 'today' | 'upcoming' | 'lists' | 'logbook';
+export type AppRoute =
+  | 'hub'
+  | 'inbox'
+  | 'today'
+  | 'upcoming'
+  | 'lists'
+  | 'logbook';
 
 export const DEFAULT_ROUTE: AppRoute = 'today';
+export const DEFAULT_MOBILE_ROUTE: AppRoute = 'inbox';
 
 const VALID_ROUTES: ReadonlySet<string> = new Set<AppRoute>([
+  'hub',
   'inbox',
   'today',
   'upcoming',

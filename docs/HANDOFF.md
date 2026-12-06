@@ -59,11 +59,11 @@ The user wants to adopt **Memorigi Mobile's minimalist, gesture-driven navigatio
    - If custom gesture physics beyond the native modal sheet are needed later, Exact also supports `pan`, `pointerdown`/`pointermove`/`pointerup`, `scrolldragstart`, and `refresh`.
 
 #### Deliverables for P2
-- [ ] Update `DESIGN.md` (`Layout & Spacing`, `Exact Platform Mapping`, and Android mobile spec) to replace the 4-tab bottom `tablist` with the Hub + full-screen pull-down modal pattern (preserving `0px`/`2px` shapes).
+- [x] Update `DESIGN.md` (`Layout & Spacing`, `Exact Platform Mapping`, and Android mobile spec) to replace the 4-tab bottom `tablist` with the Hub + full-screen pull-down modal pattern (preserving `0px`/`2px` shapes).
 - [ ] Optionally update `design/turquesa-terminal.html` mobile preview to reflect the new Hub + module layout.
-- [ ] Refactor `features/shell/ui.contract`, `core/domain/routes.ts`, `app.contract`, and `tests/shell.test.contract` to implement the mobile Hub + modal module shell while preserving the Linux sidebar.
-- [ ] Regenerate `app.contract.d.ts` (`bun run types:gen`) and pass `bun run check:fast` + `bun run check:linux`.
-- [ ] Document the updated shell architecture in `docs/designs/` and link it in `docs/designs/SITEMAP.md`.
+- [x] Refactor `features/shell/ui.contract`, `core/domain/routes.ts`, `app.contract`, and `tests/shell.test.contract` to implement the mobile Hub + modal module shell while preserving the Linux sidebar.
+- [x] Regenerate `app.contract.d.ts` (`bun run types:gen`) and pass `bun run check:fast` + `bun run check:linux`.
+- [x] Document the updated shell architecture in `docs/designs/` and link it in `docs/designs/SITEMAP.md`.
 
 ---
 

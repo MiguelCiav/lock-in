@@ -15,12 +15,12 @@ export const shellSources: Pick<Sources, 'loadUiState' | 'saveActiveRoute'> = {
         [ACTIVE_ROUTE_KEY],
       );
       const raw = result.rows[0]?.[0];
-      const activeRoute =
-        typeof raw === 'string' ? parseAppRoute(raw) : DEFAULT_ROUTE;
-      return { activeRoute };
+      const hasSaved = typeof raw === 'string' && raw.trim().length > 0;
+      const activeRoute = hasSaved ? parseAppRoute(raw) : DEFAULT_ROUTE;
+      return { activeRoute, hasSaved };
     } catch (error) {
       if ((error as { code?: string })?.code === 'bake') {
-        return { activeRoute: DEFAULT_ROUTE };
+        return { activeRoute: DEFAULT_ROUTE, hasSaved: false };
       }
       throw error;
     }

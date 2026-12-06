@@ -6,6 +6,7 @@ use Shell from "./features/shell/ui.contract"
 
 fn routePath(route: string): string = (
   route == "inbox" ? "/inbox"
+  : route == "today" ? "/today"
   : route == "upcoming" ? "/upcoming"
   : route == "lists" ? "/lists"
   : route == "logbook" ? "/logbook"
@@ -13,25 +14,37 @@ fn routePath(route: string): string = (
 )
 
 routes nav
-  today "/"
-  inbox "/inbox"
-  upcoming "/upcoming"
-  lists "/lists"
-  logbook "/logbook"
+  hub "/"
+    inbox "/inbox"
+    today "/today"
+    upcoming "/upcoming"
+    lists "/lists"
+    logbook "/logbook"
 
 component App
   state userNavigated = false
 
-  action navigateTo(route: string)
+  action openRoute(route: string)
     userNavigated = true
-    nav = replace(nav, routePath(route))
+    nav = open(nav, routePath(route))
+
+  action bootRoute(route: string)
+    nav = open(nav, routePath(route))
+
+  action dismissModule
+    userNavigated = true
+    nav = back(nav)
 
   action follow(url: string)
     userNavigated = true
     nav = go(nav, url)
 
   view
-    main width="100%" height="100%" navigationKey=`${top(nav).id}` navigate=follow
-      accent-color="AccentColor" background-color="surface.page" color="text.primary"
-      font-family="family.mono" display="flex" flex-direction="column"
-      Shell(currentRoute=top(nav).name, userNavigated=userNavigated, onNavigate=navigateTo)
+    Shell(
+      nav=nav,
+      userNavigated=userNavigated,
+      onOpenRoute=openRoute,
+      onBootRoute=bootRoute,
+      onDismissModule=dismissModule,
+      onFollow=follow
+    )

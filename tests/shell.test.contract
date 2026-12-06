@@ -32,19 +32,47 @@ test "navigates all routes on desktop sidebar"
   clock data
   expect text "view-title" == "hoy"
 
-test "uses bottom tablist on narrow width and accesses registro inside listas"
+test "launches into bandeja modal over hub on narrow width with no bottom tablist"
   size 390x844
   clock data
-  expect tree has "bottom-tabs"
+  clock settle
   expect tree missing "sidebar"
-  expect text "view-title" == "hoy"
-  tap "nav-inbox"
-  clock data
+  expect tree missing "bottom-tabs"
+  expect tree has "mobile-module-inbox"
   expect text "view-title" == "bandeja"
-  tap "nav-lists"
+  expect tree has "module-fab-add"
+
+test "dismisses module to hub via back and opens modules from hub"
+  size 390x844
   clock data
+  clock settle
+  expect text "view-title" == "bandeja"
+  back
+  clock settle
+  expect tree has "mobile-hub"
+  expect tree missing "mobile-module-inbox"
+  expect tree has "hub-smart-views"
+  expect tree has "hub-fab-add"
+  tap "hub-nav-upcoming"
+  clock data
+  clock settle
+  expect tree has "mobile-module-upcoming"
+  expect text "view-title" == "próximo"
+  tap "module-dismiss"
+  clock data
+  clock settle
+  expect tree has "mobile-hub"
+  tap "hub-list-personal"
+  clock data
+  clock settle
+  expect tree has "mobile-module-lists"
   expect text "view-title" == "listas"
-  expect tree has "nav-logbook"
-  tap "nav-logbook"
+
+test "supports long-tap context menu on module FAB"
+  size 390x844
   clock data
-  expect text "view-title" == "registro"
+  clock settle
+  tap "module-fab-add" contextmenu
+  expect tree has "fab-menu-heading"
+  tap "fab-menu-heading"
+  expect text "module-status" == "añadir encabezado"

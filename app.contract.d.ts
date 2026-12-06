@@ -7,7 +7,7 @@
 //   loadUiState: (args: []) => UiState
 //   saveActiveRoute: (args: [string, number]) => SaveReply
 // The shapes. None is exported: name one by its source, `type UiState = Result<'loadUiState'>`.
-//   UiState = { activeRoute: string }
+//   UiState = { activeRoute: string; hasSaved: boolean }
 //   SaveReply = { ok: boolean }
 
 /** Storage capabilities supplied by the host. Import these types; there are
@@ -250,9 +250,9 @@ export interface Statement {
 }
 
 type T0 = string;
-type T1 = { "activeRoute": T0; };
-type T2 = boolean;
-type T3 = { "ok": T2; };
+type T1 = boolean;
+type T2 = { "activeRoute": T0; "hasSaved": T1; };
+type T3 = { "ok": T1; };
 type T4 = number;
 type T5 = { "epochAtZero": T4; };
 type T6 = { "width": T4; "height": T4; };
@@ -268,7 +268,7 @@ type T13 = T3 | null;
 export type MutationSource = "saveActiveRoute";
 
 export interface SourceMap {
-  "loadUiState": { args: []; result: T1 };
+  "loadUiState": { args: []; result: T2 };
   "saveActiveRoute": { args: [T0, T4]; result: T3 };
 }
 
