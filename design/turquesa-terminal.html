@@ -198,22 +198,37 @@
   .fab { position: absolute; right: 20px; bottom: 20px; width: 52px; height: 52px; border-radius: var(--r-sm); background: var(--brand); color: var(--on-brand); display: grid; place-items: center; }
   .fab .ico { width: 22px; height: 22px; stroke-width: 2.4; }
 
-  /* Teléfono Android */
+  /* Teléfono Android (Hub + ModuleSheet) */
   .phone { width: 360px; height: 760px; border-radius: 32px; border: 10px solid #040708; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; position: relative; box-shadow: var(--win-shadow); }
   .status { height: 28px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-size: .7rem; color: var(--muted); }
-  .appbar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 0 16px; }
-  .appbar .app-title { flex: 1; font-size: 1.5rem; }
-  .phone .focus { margin: 10px 16px 4px; }
+  .hub-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 88px; gap: 18px; }
+  .hub-bar { display: flex; align-items: center; justify-content: space-between; }
+  .hub-btn { width: 48px; height: 48px; border-radius: var(--r-sm); background: var(--surface); color: var(--text); display: grid; place-items: center; }
+  .hub-brand { font-size: 1rem; font-weight: 700; letter-spacing: -.01em; text-transform: lowercase; }
+  .hub-brand::after { content: "_"; color: var(--accent-text); }
+  .hub-smart { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .hub-smart .smart-tile { height: 64px; border-radius: var(--r-sm); background: var(--bg); border: 1px solid var(--line); color: var(--accent-text); display: grid; place-items: center; }
+  .hub-smart .smart-tile .ico { width: 24px; height: 24px; }
+  .hub-sec { font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0; }
+  .hub-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .hub-card { background: var(--surface); border-radius: var(--r-sm); padding: 13px; display: flex; flex-direction: column; gap: 10px; }
+  .hub-card-top { display: flex; align-items: center; justify-content: space-between; color: var(--accent-text); }
+  .hub-card-cnt { font-size: .74rem; font-weight: 700; color: var(--muted); }
+  .hub-card-name { font-size: .84rem; font-weight: 700; color: var(--text); }
+  .mod-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 4px; }
+  .mod-btn { width: 48px; height: 48px; border-radius: var(--r-sm); color: var(--muted); display: grid; place-items: center; }
+  .mod-center { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .mod-title-row { display: flex; align-items: center; gap: 8px; color: var(--accent-text); }
+  .mod-title { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text); text-transform: lowercase; }
+  .mod-title::after { content: "_"; color: var(--accent-text); }
+  .mod-sub { font-size: .72rem; color: var(--muted); }
+  .phone .focus { margin: 8px 16px 4px; }
   .phone .chips { padding: 6px 16px 4px; }
-  .phone .tasks { flex: 1; padding: 0 0 96px; }
+  .phone .tasks { flex: 1; padding: 0 0 88px; }
   .phone .heading { margin: 12px 16px 2px; }
-  .phone .fab { right: 16px; bottom: 92px; }
-  .navbar { height: 78px; flex: none; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 10px; background: var(--surface-2); border-top: 1px solid var(--line); font-size: .68rem; }
-  .navbar > div { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); }
-  .navbar .ind { width: 54px; height: 28px; border-radius: var(--r-sm); display: grid; place-items: center; }
-  .navbar .on { color: var(--text); font-weight: 700; }
-  .navbar .on .ind { background: var(--sel-bg); color: var(--sel-ink); }
-  .snack { position: absolute; left: 12px; right: 12px; bottom: 158px; background: var(--snack-bg); color: var(--snack-ink); border-radius: var(--r-sm); padding: 11px 14px; font-size: .78rem; display: flex; justify-content: space-between; align-items: center; }
+  .phone .fab { left: 50%; right: auto; bottom: 16px; transform: translateX(-50%); width: 56px; height: 56px; }
+  .phone .fab .ico { width: 24px; height: 24px; }
+  .snack { position: absolute; left: 12px; right: 12px; bottom: 84px; background: var(--snack-bg); color: var(--snack-ink); border-radius: var(--r-sm); padding: 11px 14px; font-size: .78rem; display: flex; justify-content: space-between; align-items: center; }
   .snack b { color: var(--snack-action); font-weight: 700; letter-spacing: .06em; text-transform: lowercase; }
 
   /* ---------- Sticker Sheet de Componentes ---------- */
@@ -273,6 +288,9 @@
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v10H3z"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
 </svg>
 
 <div class="wrap">
@@ -304,7 +322,7 @@
     <div><small>label-sm · 700 · 0.75rem · tracking 0.1em</small><span style="font-size:.75rem;font-weight:700;letter-spacing:.1em;color:var(--muted)">VENCIDAS · #universidad · 10:00</span></div>
   </div>
 
-  <h2 class="sec">vista hoy_ · linux y android</h2>
+  <h2 class="sec">vistas principales · linux y android (hub + módulo)</h2>
   <div class="mocks" id="mocks"></div>
 
   <h2 class="sec">componentes del sistema (sticker sheet)</h2>
@@ -410,13 +428,15 @@ theme
   ink.on-brand   = light-dark(#20E0CC, #071012)  pair=brand.fill
   accent.text    = light-dark(#006B66, #20E0CC)  pair=surface.page
 
-  <span class="c">// superficies y tipografía</span>
-  surface.page   = light-dark(#F0F5F5, #080D0E)
-  surface.card   = light-dark(#FAFDFD, #101719)
-  surface.bar    = light-dark(#E5EFEF, #0C1214)
-  line.hairline  = light-dark(#C4D6D6, #1E2B2E)
-  text.primary   = light-dark(#0A1416, #E1F0EF)  pair=surface.page
-  text.muted     = light-dark(#455B5E, #829C9E)  pair=surface.page
+  <span class="c">// superficies, bordes y tipografía</span>
+  surface.page    = light-dark(#F0F5F5, #080D0E)
+  surface.card    = light-dark(#FAFDFD, #101719)
+  surface.bar     = light-dark(#E5EFEF, #0C1214)
+  surface.sidebar = light-dark(#E5EFEF, #0B1012)
+  line.hairline   = light-dark(#C4D6D6, #1E2B2E)
+  border.checkbox = light-dark(#526B6E, #567073)
+  text.primary    = light-dark(#0A1416, #E1F0EF)  pair=surface.page
+  text.muted      = light-dark(#455B5E, #829C9E)  pair=surface.page
 
   <span class="c">// semánticos</span>
   status.overdue = light-dark(#B8252A, #FF6B6B)  pair=surface.page
@@ -500,23 +520,62 @@ const desktopHtml = `<div><p class="mock-label">escritorio linux · 780 px</p>
   </div>
 </div></div>`;
 
-const phoneHtml = `<div><p class="mock-label">android · 360 dp</p>
+const phoneHubHtml = `<div><p class="mock-label">android · hub (360 dp)</p>
 <div class="phone">
   <div class="status"><span>09:41</span><span>5G 87%</span></div>
-  <div class="appbar"><h3 class="app-title">hoy</h3><span class="icon-btn">${ico('search')}</span><span class="icon-btn">${ico('more')}</span></div>
+  <div class="hub-body">
+    <div class="hub-bar">
+      <span class="hub-btn" aria-label="buscar">${ico('search')}</span>
+      <span class="hub-brand">rigor</span>
+      <span class="hub-btn" aria-label="ajustes">${ico('settings')}</span>
+    </div>
+    <div class="hub-smart">
+      <span class="smart-tile" aria-label="bandeja">${ico('inbox')}</span>
+      <span class="smart-tile" aria-label="hoy">${ico('today')}</span>
+      <span class="smart-tile" aria-label="próximo">${ico('upcoming')}</span>
+      <span class="smart-tile" aria-label="registro">${ico('logbook')}</span>
+    </div>
+    <p class="hub-sec">LISTAS</p>
+    <div class="hub-grid">
+      <div class="hub-card">
+        <div class="hub-card-top">${ico('list')}<span class="hub-card-cnt">6</span></div>
+        <div class="hub-card-name">personal</div>
+      </div>
+      <div class="hub-card">
+        <div class="hub-card-top">${ico('list')}<span class="hub-card-cnt">3</span></div>
+        <div class="hub-card-name">trabajo</div>
+      </div>
+      <div class="hub-card">
+        <div class="hub-card-top">${ico('list')}<span class="hub-card-cnt">6</span></div>
+        <div class="hub-card-name">universidad</div>
+      </div>
+      <div class="hub-card">
+        <div class="hub-card-top">${ico('list')}<span class="hub-card-cnt">2</span></div>
+        <div class="hub-card-name">hábitos</div>
+      </div>
+    </div>
+  </div>
+  <div class="fab" aria-label="nueva lista">${ico('plus')}</div>
+</div></div>`;
+
+const phoneModuleHtml = `<div><p class="mock-label">android · módulo hoy_ (ModuleSheet · 360 dp)</p>
+<div class="phone">
+  <div class="status"><span>09:41</span><span>5G 87%</span></div>
+  <div class="mod-bar">
+    <span class="mod-btn" aria-label="volver al hub">${ico('back')}</span>
+    <div class="mod-center">
+      <div class="mod-title-row">${ico('today')}<h3 class="mod-title">hoy</h3></div>
+      <span class="mod-sub">5 pendientes</span>
+    </div>
+    <span class="mod-btn" aria-label="opciones">${ico('more')}</span>
+  </div>
   ${focusHtml}${chipsHtml}
   <div class="tasks">${tasksHtml}</div>
   <div class="snack"><span>tarea completada</span><b>ver</b></div>
-  <div class="fab" aria-label="nueva tarea">${ico('plus')}</div>
-  <div class="navbar">
-    <div><span class="ind">${ico('inbox')}</span>bandeja</div>
-    <div class="on"><span class="ind">${ico('today')}</span>hoy</div>
-    <div><span class="ind">${ico('upcoming')}</span>próximo</div>
-    <div><span class="ind">${ico('menu')}</span>listas</div>
-  </div>
+  <div class="fab" aria-label="añadir tarea">${ico('plus')}</div>
 </div></div>`;
 
-document.getElementById('mocks').innerHTML = desktopHtml + phoneHtml;
+document.getElementById('mocks').innerHTML = desktopHtml + phoneHubHtml + phoneModuleHtml;
 
 const swatchDefs = [
   ['--brand','brand.fill'],
