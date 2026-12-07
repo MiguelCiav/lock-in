@@ -22,7 +22,7 @@ jobs:
       - name: Cache Exact checkout and compiled CLI tools
         uses: actions/cache@v4
         with:
-          path: ~/.cache/lock-in/exact
+          path: ~/.cache/rigor/exact
           key: exact-tools-linux-${{ hashFiles('.exact-version') }}
 
       - name: Setup Exact from .exact-version

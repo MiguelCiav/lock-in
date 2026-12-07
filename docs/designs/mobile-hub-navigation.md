@@ -9,7 +9,7 @@
 
 ## 1. Context & Goal
 
-On Android (`< 720px`), Lock-in replaces the initial 4-tab bottom `tablist` with a **gesture-driven Hub + full-screen pull-down modal sheet** navigation pattern inspired by Memorigi Mobile, while strictly preserving the **Turquesa Terminal** design system (`0px`/`2px` sharp geometry, `JetBrains Mono`, `1px` hairlines, flat elevation, `#20E0CC` brand fill, and `#006B66`/`#007872` native `AccentColor`).
+On Android (`< 720px`), Rigor replaces the initial 4-tab bottom `tablist` with a **gesture-driven Hub + full-screen pull-down modal sheet** navigation pattern inspired by Memorigi Mobile, while strictly preserving the **Turquesa Terminal** design system (`0px`/`2px` sharp geometry, `JetBrains Mono`, `1px` hairlines, flat elevation, `#20E0CC` brand fill, and `#006B66`/`#007872` native `AccentColor`).
 
 Desktop Linux (`>= 720px`) retains the fixed `14.75rem` (`236px`) sidebar without modification.
 
@@ -44,8 +44,8 @@ In [`features/shell/ui.contract`](../../features/shell/ui.contract), narrow view
 
 | Route | Exact Attributes | Behavior on Android |
 | :--- | :--- | :--- |
-| `hub` (`/`) | `navigationKey="${e.id}"` `position="absolute" inset=0` | Base dashboard underneath active modules. Contains Search & Settings icon buttons (no account/avatar chrome), 4 icon-only `2px` smart-view buttons (`bandeja`, `hoy`, `próximo`, `registro`) with mandatory `aria-label`s, user list tiles grid (`personal` placeholder with tabular badge and `contextPopover` long-tap menu), and a centered bottom `+` FAB (`52×52`, `2px`). |
-| Module (`inbox`, `today`, `upcoming`, `logbook`, `lists`) | `navigationPresentation="modal"` `navigationDetent="large"` `navigationFullSizeContent="true"` `navigationGrabber="hidden"` `navigationBar="none"` | Native Material 3 full-height bottom sheet extending behind the status bar. Supports slide-up entry, pull-down-to-dismiss, and Android 14+ predictive Back (handled by `navigate=onFollow` -> `go(nav, url)`). Renders centered module header (dismiss button, symbol + lowercase title + static `_`, tabular pending count, `...` popover menu), `[ ]` empty state, and centered bottom `+` FAB with `contextPopover` long-tap secondary actions (`añadir tarea`, `añadir encabezado`). |
+| `hub` (`/`) | `navigationKey="${e.id}"` `position="absolute" inset=0` | Base dashboard underneath active modules. Contains borderless `48×48` Search & Settings buttons on `surface.card` (`1.375rem` icons, no account/avatar chrome), 4 icon-only `2px` smart-view buttons (`height=64`, `1.625rem` icons for `bandeja`, `hoy`, `próximo`, `registro`) using the border exception (`background-color="surface.page"` + `1px solid line.hairline`) with mandatory `aria-label`s, borderless user list tiles on `surface.card` (`personal` placeholder with `1.375rem` icon, tabular badge, and `contextPopover` long-tap menu), and a centered bottom `+` FAB (`56×56`, `2px`, `1.5rem` icon). |
+| Module (`inbox`, `today`, `upcoming`, `logbook`, `lists`) | `navigationPresentation="fullscreen"` `navigationBar="none"` `-exact-safe-area="none"` `background-color="transparent"` + `::view-transition-new` / `::view-transition-old` + `ModuleSheet` (`pan`, `panrelease`, `-exact-spring`, `-exact-translate-velocity`) | Full-screen sheet over the transparent Hub backdrop using `var(--exact-safe-area-inset-*)`. Slides up smoothly on open (`module-enter`, `260ms cubic-bezier(0.2, 0, 0, 1)`). Finger pull-down tracks 1:1 (`pan`); on release (`panrelease`), preserves downward finger velocity via `-exact-translate-velocity` + critically damped `-exact-spring(280, 34, 1)` straight to the bottom edge with zero mid-screen pause before popping the route. System Back or `←` exits cleanly via `module-exit` (`200ms cubic-bezier(0.2, 0, 0, 1)`). |
 
 ---
 

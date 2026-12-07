@@ -1,4 +1,4 @@
-# Lock-in — Agent & Repository Guide
+# Rigor — Agent & Repository Guide
 
 ## Target Platforms
 
@@ -23,7 +23,7 @@ Code imported by `app.ts` runs inside Hermes on native hosts:
 
 ## SQLite Persistence (`core/db`) & Sync-Ready Invariants
 
-All database access goes through `core/db/client.ts` (`openAppDb`, grant `sqlite.open app:/data/lock-in.db`).
+All database access goes through `core/db/client.ts` (`openAppDb`, grant `sqlite.open app:/data/rigor.db`).
 - Exact's SQLite host configures `WAL` and `foreign_keys` automatically and restricts app SQL PRAGMAs to `user_version` / schema inspection.
 - Multi-statement writes and migrations must use `db.transaction([...])` (manual `BEGIN`/`COMMIT`/`ROLLBACK` are disallowed by Exact's SQLite authorizer).
 - Every future syncable domain table (`groups`, `lists`, `headings`, `tasks`, `subtasks`, `tags`) must enforce these 4 invariants from its first migration:
@@ -36,7 +36,7 @@ All database access goes through `core/db/client.ts` (`openAppDb`, grant `sqlite
 
 - Follow `DESIGN.md` (**Turquesa Terminal**) and `app.forma`.
 - Keep `AccentColor` at `#006B66` / `#007872` (never `#20E0CC`) to satisfy `forma-contrast` on filled native buttons.
-- Mark decorative terminal glyphs (`// `, `_`, `[ ]`) with `aria-hidden=true`.
+- Mark decorative terminal glyphs (`_`, `[ ]`) with `aria-hidden=true`.
 - Use Exact symbols (`image "symbol:..."`), never emojis or decorative Unicode characters.
 
 ## Verification Commands

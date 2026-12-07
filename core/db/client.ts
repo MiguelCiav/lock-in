@@ -1,7 +1,7 @@
 import type { Storage } from '../../app.contract.d.ts';
 import { runMigrations, type SqliteHandle } from './migrations.ts';
 
-export const DB_PATH = 'app:/data/lock-in.db';
+export const DB_PATH = 'app:/data/rigor.db';
 export const DB_GRANT = `sqlite.open ${DB_PATH}`;
 
 const dbCache = new WeakMap<Storage, Promise<SqliteHandle>>();

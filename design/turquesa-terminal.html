@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>lock-in — Turquesa Terminal (DESIGN.md)</title>
+<title>rigor — Turquesa Terminal (DESIGN.md)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
@@ -101,7 +101,6 @@
   .mode-toggle button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); font-weight: 700; }
 
   h2.sec { font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); margin: 40px 0 14px; font-weight: 700; }
-  h2.sec::before { content: "// "; color: var(--muted); }
 
   /* ---------- Reglas rápidas ---------- */
   .traits { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 22px; }
@@ -167,7 +166,6 @@
   .tasks::-webkit-scrollbar-track { background: transparent; }
   .tasks::-webkit-scrollbar-thumb { background: var(--line); }
   .heading { margin: 12px 12px 4px; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
-  .heading::before { content: "// "; }
   .heading.overdue { color: var(--danger); }
 
   .task { display: flex; align-items: flex-start; gap: 12px; padding: 8px 12px; }
@@ -280,9 +278,9 @@
 <div class="wrap">
   <header class="top">
     <div>
-      <div class="eyebrow">lock-in · DESIGN.md · estilo seleccionado</div>
+      <div class="eyebrow">rigor · DESIGN.md · estilo seleccionado</div>
       <h1>turquesa terminal</h1>
-      <p class="tagline">Estética exacta de la Variante B (JetBrains Mono integral, esquinas de 2 px, casillas a 90°, prefijos <code>//</code>, cursor <code>_</code> y barra segmentada) calibrada en turquesa fósforo <code>#20E0CC</code> y acento nativo <code>#006B66 / #007872</code> para armonizar con Material 3 en Android y el host pintado de Linux.</p>
+      <p class="tagline">Estética exacta de la Variante B (JetBrains Mono integral, esquinas de 2 px, casillas a 90°, cursor <code>_</code> y barra segmentada) calibrada en turquesa fósforo <code>#20E0CC</code> y acento nativo <code>#006B66 / #007872</code> para armonizar con Material 3 en Android y el host pintado de Linux.</p>
     </div>
     <div class="mode-toggle" role="group" aria-label="Tema">
       <button type="button" aria-pressed="false" data-m="light">claro</button>
@@ -293,7 +291,7 @@
   <div class="traits">
     <div class="trait"><b>armonía android m3</b><p>A diferencia del ámbar o el lima, la semilla turquesa oscura (<code>#006B66</code> / <code>#007872</code>) genera un esquema Material 3 en la misma familia cromática que la marca, y mantiene ≥ 5.3:1 contra texto blanco en botones rellenos.</p></div>
     <div class="trait"><b>consistencia linux</b><p>Una sola fuente empaquetada (<code>JetBrains Mono</code>) garantiza la misma apariencia en cualquier distro. Las filas en escritorio llevan separador de 1 px; en Android no llevan separador.</p></div>
-    <div class="trait"><b>accesibilidad exact</b><p>El prefijo <code>//</code> y el cursor <code>_</code> se marcan con <code>aria-hidden=true</code> para no ensuciar el lector de pantalla (<code>tree --ax</code>). Todos los textos superan WCAG AA (5.3:1 a 18.2:1).</p></div>
+    <div class="trait"><b>accesibilidad exact</b><p>El cursor <code>_</code> se marca con <code>aria-hidden=true</code> para no ensuciar el lector de pantalla (<code>tree --ax</code>). Todos los textos superan WCAG AA (5.3:1 a 18.2:1).</p></div>
   </div>
 
   <h2 class="sec">paleta de colores</h2>
@@ -302,8 +300,8 @@
   <h2 class="sec">tipografía (100% jetbrains mono)</h2>
   <div class="specimen">
     <div><small>headline-lg · 700 · 1.6rem · lowercase</small><span style="font-size:1.6rem;font-weight:700">hoy<span style="color:var(--accent-text)">_</span></span></div>
-    <div><small>body-md · 400 · 0.9375rem · lh 1.55</small><span style="font-size:.9375rem">revisar PR de lock-in antes del standup</span></div>
-    <div><small>label-sm · 700 · 0.75rem · tracking 0.1em</small><span style="font-size:.75rem;font-weight:700;letter-spacing:.1em;color:var(--muted)">// VENCIDAS · #universidad · 10:00</span></div>
+    <div><small>body-md · 400 · 0.9375rem · lh 1.55</small><span style="font-size:.9375rem">revisar PR de rigor antes del standup</span></div>
+    <div><small>label-sm · 700 · 0.75rem · tracking 0.1em</small><span style="font-size:.75rem;font-weight:700;letter-spacing:.1em;color:var(--muted)">VENCIDAS · #universidad · 10:00</span></div>
   </div>
 
   <h2 class="sec">vista hoy_ · linux y android</h2>
@@ -325,7 +323,7 @@
 
     <!-- COMPONENT: task-checkboxes -->
     <div class="kit-box" id="task-checkboxes">
-      <h3>5 estados de casilla (lock-in)</h3>
+      <h3>5 estados de casilla (rigor)</h3>
       <div class="states-list">
         <div class="state-item"><span class="check"></span>pending</div>
         <div class="state-item"><span class="check done"><svg class="ico"><use href="#i-check"/></svg></span>completed</div>
@@ -363,8 +361,8 @@
     <div class="kit-box" id="task-editor-sheet">
       <h3>editor de tareas (bottom sheet · batch entry)</h3>
       <div class="sheet">
-        <input class="sheet-input" value="preparar demo de lock-in en linux" aria-label="Título de tarea" readonly>
-        <div class="sheet-notes">// notas: verificar contraste en android 14 y wayland</div>
+        <input class="sheet-input" value="preparar demo de rigor en linux" aria-label="Título de tarea" readonly>
+        <div class="sheet-notes">notas: verificar contraste en android 14 y wayland</div>
         <div class="sheet-sub"><span class="check done" style="width:14px;height:14px"><svg class="ico"><use href="#i-check"/></svg></span><span style="text-decoration:line-through;color:var(--muted)">definir paleta turquesa</span></div>
         <div class="sheet-sub"><span class="check" style="width:14px;height:14px"></span><span>generar app.forma</span></div>
         <div class="sheet-bar">
@@ -454,7 +452,7 @@ const tasksHtml = `
   </div></div>
   <div class="heading">hoy</div>
   <div class="task"><span class="check"></span><div class="t">
-    <div class="tt">revisar PR de lock-in antes del standup</div>
+    <div class="tt">revisar PR de rigor antes del standup</div>
     <div class="meta"><span>${ico('bell','sm')} 10:00</span><span class="pill">trabajo</span><span>${ring(.4)} 2/5</span></div>
   </div></div>
   <div class="task"><span class="check"></span><div class="t">
@@ -476,7 +474,7 @@ const tasksHtml = `
 
 const desktopHtml = `<div><p class="mock-label">escritorio linux · 780 px</p>
 <div class="win">
-  <div class="win-bar"><span>lock-in</span><span class="dots"><i></i><i></i><i></i></span></div>
+  <div class="win-bar"><span>rigor</span><span class="dots"><i></i><i></i><i></i></span></div>
   <div class="win-body">
     <aside class="side">
       <div class="row">${ico('inbox')} bandeja <span class="count">3</span></div>

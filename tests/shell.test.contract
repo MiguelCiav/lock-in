@@ -77,6 +77,17 @@ test "supports long-tap context menu on module FAB"
   tap "fab-menu-heading"
   expect text "module-status" == "añadir encabezado"
 
+test "dismisses module to hub via downward pan gesture" on linux
+  size 390x844
+  clock data
+  clock settle
+  expect tree has "mobile-module-inbox"
+  tap "mobile-module-inbox" drag 0 260 over 80
+  clock +300
+  clock settle
+  expect tree has "mobile-hub"
+  expect tree missing "mobile-module-inbox"
+
 test "android launches into bandeja modal over hub and dismisses via back" on android
   clock data
   clock settle

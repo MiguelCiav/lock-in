@@ -1,8 +1,8 @@
-# Lock-in — Session Handoff & Pending Tasks
+# Rigor — Session Handoff & Pending Tasks
 
 > **Date:** 2026-12-05
 > **Branch:** `main` (pushed at `4c6700b` on `origin/main`)
-> **Repository:** `/home/miguel-ciavato/Documents/github-repos/lock-in`
+> **Repository:** `/home/miguel-ciavato/Documents/github-repos/rigor`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Scaffolding is complete and verified locally:**
   - `bun run check:fast` passes (`tests/core.test.ts`, `contract build`, `contract types --check`, `forma check .`).
-  - `bun run check:linux` passes (`lock-in-linux` compiled, `tests/shell.test.contract` 4/4 passed).
-  - Linux GUI verified under X11 via `cage -- ./target/host-dev/lock-in-linux`.
+  - `bun run check:linux` passes (`rigor-linux` compiled, `tests/shell.test.contract` passed).
+  - Linux GUI verified under X11 via `cage -- ./target/host-dev/rigor-linux`.
   - Android SDK (`cmdline-tools/latest`, `platforms;android-37.2`), Exact locked Cargo crates, and `aarch64-linux-android` Hermes bundle are installed.
   - Release APK is already compiled at `target/android/app/outputs/apk/release/app-release.apk` (40 MB).
 

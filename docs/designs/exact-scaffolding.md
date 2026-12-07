@@ -1,4 +1,4 @@
-# Lock-in — Exact Scaffolding (Local-First, Linux & Android)
+# Rigor — Exact Scaffolding (Local-First, Linux & Android)
 
 *   **Author:** Miguel Ciavato
 *   **Status:** Approved
@@ -8,7 +8,7 @@
 
 ## Overview
 
-This document defines the technical scaffolding for **Lock-in** on **Expo Exact** (`expo/exact`: Contract + TypeScript + `app.forma`) targeting **Linux** and **Android** in strictly local-first mode.
+This document defines the technical scaffolding for **Rigor** on **Expo Exact** (`expo/exact`: Contract + TypeScript + `app.forma`) targeting **Linux** and **Android** in strictly local-first mode.
 
 The scaffolding establishes a reproducible toolchain environment, feature-by-feature modular boundaries, a sync-ready SQLite persistence core, the **Turquesa Terminal** theme (`DESIGN.md`), and a fast CI check pipeline. Once this foundation is verified end-to-end on Linux and on a physical Android phone over USB, every feature from [`docs/features/`](../features/README.md) can be built incrementally without rewriting core infrastructure.
 
@@ -20,7 +20,7 @@ Starting feature implementation directly without solving the scaffolding first i
 
 1. **Directory collision:** The root `features/` folder was occupied by `.md` specifications, whereas Exact's `feature-sources` pattern organizes code modules under `features/<module>/`.
 2. **Pre-1.0 framework instability:** `expo/exact` is consumed via a local checkout linked at `.exact/checkout`, not a standard npm package. Without pinning an exact commit SHA and verifying system prerequisites (Bun, Android SDK/NDK, Rust targets, Linux libraries), local and CI builds diverge or break on upstream `main` changes.
-3. **Coupling between views and persistence:** In Lock-in, the same domain entities appear across multiple views (`bandeja`, `hoy`, `próximo`, `registro`, `listas`), and navigation chrome differs between Linux (a sidebar with 4 root destinations) and Android (a bottom tab bar with `registro` nested inside `listas`). Without a single SQLite core and canonical routes decoupled from platform chrome, each feature duplicates connections, migrations, and routing logic.
+3. **Coupling between views and persistence:** In Rigor, the same domain entities appear across multiple views (`bandeja`, `hoy`, `próximo`, `registro`, `listas`), and navigation chrome differs between Linux (a sidebar with 4 root destinations) and Android (a bottom tab bar with `registro` nested inside `listas`). Without a single SQLite core and canonical routes decoupled from platform chrome, each feature duplicates connections, migrations, and routing logic.
 4. **Early debt against future sync:** Although user accounts and cloud sync are out of scope in this stage, choosing non-transactional storage (JSON files) or a schema without client-generated stable IDs and tombstones would force a full data-layer rewrite when sync is added.
 
 The solution builds a minimal, executable, and verified baseline: relocate specs to `docs/features/`, pin `expo/exact` in `.exact-version` with setup and `doctor` scripts, centralize SQLite in `core/db`, build an empty navigation shell styled with `app.forma` + `JetBrains Mono`, verify device persistence via `ui_state`, and gate changes with fast GitHub Actions checks.
@@ -51,7 +51,7 @@ The solution builds a minimal, executable, and verified baseline: relocate specs
 
 ### CUJ 1: Local environment initialization and diagnostics
 
-*   **Given**: A Linux workstation with the `lock-in` repository cloned, `rustc`/`cargo`, `adb`, and Android SDK installed, without Bun or `expo/exact` linked.
+*   **Given**: A Linux workstation with the `rigor` repository cloned, `rustc`/`cargo`, `adb`, and Android SDK installed, without Bun or `expo/exact` linked.
 *   **When**: The developer runs the setup script and `doctor` check.
 *   **Then**: The script checks/finds Bun, clones or updates `expo/exact` to the exact commit in `.exact-version`, links `.exact/checkout`, fetches crates/Hermes for local development, and fails with a non-zero exit code naming any missing mandatory prerequisite (NDK, SDK `37.2`, Android Rust target, Linux libs, or `adb` device when `--require-device` is set).
 
@@ -80,7 +80,7 @@ The architecture divides the repository into four strict layers: **root Exact co
 ### 1. Target Directory Structure
 
 ```text
-lock-in/
+rigor/
 ├── .exact-version                # Pinned expo/exact commit SHA (65ec8121...)
 ├── .exact/                       # Gitignored: symlink checkout -> local expo/exact
 ├── .github/workflows/ci.yml      # Fast CI: check:fast with cache keyed by .exact-version
@@ -144,7 +144,7 @@ Each future feature lives in `features/<name>/` with its own `ui.contract` and `
   Pick<Sources, '...'> + grants  ─── spread + join ───▶  sources & grants
           │
           ▼
-     core/db/client.ts  ──▶  SQLite (`app:/data/lock-in.db`)
+     core/db/client.ts  ──▶  SQLite (`app:/data/rigor.db`)
 ```
 
 - **[`app.ts`](../../app.ts) contract:** [`app.ts`](../../app.ts) is the sole entry point where Exact reads `export const grants`. Each feature exports its grant string constant (e.g., `shellGrants = DB_GRANT`) and its typed handler subset (`Pick<Sources, ...>`); [`app.ts`](../../app.ts) spreads all handlers into `sources` and joins grants in a literal array (`[shellGrants].join('\n')`).
@@ -167,7 +167,7 @@ Future detail routes will use `navigationSplit="split"` on wide Linux windows an
 
 ### 4. SQLite Core (`core/db`) and Sync-Ready Invariants
 
-A single entry point in [`core/db/client.ts`](../../core/db/client.ts) manages opening `app:/data/lock-in.db` (grant `sqlite.open app:/data/lock-in.db`). Exact's SQLite host configures `WAL` and `foreign_keys` automatically and restricts app-level SQL PRAGMAs to `user_version` and schema inspection; it also disallows manual `BEGIN`/`COMMIT`/`ROLLBACK`, so all multi-statement writes use `db.transaction([...])`:
+A single entry point in [`core/db/client.ts`](../../core/db/client.ts) manages opening `app:/data/rigor.db` (grant `sqlite.open app:/data/rigor.db`). Exact's SQLite host configures `WAL` and `foreign_keys` automatically and restricts app-level SQL PRAGMAs to `user_version` and schema inspection; it also disallows manual `BEGIN`/`COMMIT`/`ROLLBACK`, so all multi-statement writes use `db.transaction([...])`:
 
 1. Connection caching per `Storage` instance via `WeakMap`.
 2. Idempotent pending-migration execution in [`core/db/migrations.ts`](../../core/db/migrations.ts) comparing `PRAGMA user_version` against `_schema_migrations` inside `db.transaction(commands)`.
@@ -285,7 +285,7 @@ Every business table added by future features (`groups`, `lists`, `headings`, `t
 *   **Build reproducibility and determinism:** Local and CI environments must run the exact `expo/exact` commit SHA from [`.exact-version`](../../.exact-version), and data-layer code ([`app.ts`](../../app.ts), `core/`) must never call `Date.now()` or `Math.random()` so Exact's deterministic virtual test clock remains intact.
 *   **Local data integrity:** SQLite operations run under Exact host-managed `WAL` and `foreign_keys`, with atomic migrations executed via `db.transaction([...])` and recorded in `_schema_migrations` to prevent partial states after abrupt mobile kills.
 *   **CI latency:** With a warm `actions/cache` for [`.exact-version`](../../.exact-version), the CI job must finish `bun run check:fast` in under 60 seconds.
-*   **Accessibility and contrast:** [`app.forma`](../../app.forma) must pass `forma check .` with zero contrast warnings (`forma-contrast`), maintaining ≥ 4.5:1 for text and ≥ 5.3:1 for `AccentColor` on `#FFFFFF`. Decorative terminal glyphs (`// ` and `_`) must carry `aria-hidden=true`.
+*   **Accessibility and contrast:** [`app.forma`](../../app.forma) must pass `forma check .` with zero contrast warnings (`forma-contrast`), maintaining ≥ 4.5:1 for text and ≥ 5.3:1 for `AccentColor` on `#FFFFFF`. Decorative terminal glyphs (`_`) must carry `aria-hidden=true`.
 *   **Security and privacy:** No personal data or secrets are committed to Git; local `.db` files and `.exact/` remain excluded via [`.gitignore`](../../.gitignore).
 
 --------------------------------------------------------------------------------
@@ -337,12 +337,12 @@ Implementation is divided into **4 incremental phases**, each ending with a veri
 ##### 5. [`exact.mjs`](../../exact.mjs) (Create)
 
 *   **Type / Scope**: Root Exact launcher (tracked in Git).
-*   **Proposed Changes**: Standard launcher generated by `exact new` (with local fallback `seed = "../../../.cache/lock-in/exact"` and `commit = "65ec8121a7bfd39fd3371753cdd40ee255a034d1"`) that prioritizes `EXACT` / `.exact/checkout` and delegates all `bun exact.mjs <cmd>` invocations to the pinned checkout.
+*   **Proposed Changes**: Standard launcher generated by `exact new` (with local fallback `seed = "../../../.cache/rigor/exact"` and `commit = "65ec8121a7bfd39fd3371753cdd40ee255a034d1"`) that prioritizes `EXACT` / `.exact/checkout` and delegates all `bun exact.mjs <cmd>` invocations to the pinned checkout.
 
 ##### 6. [`tools/setup-exact.sh`](../../tools/setup-exact.sh) (Create)
 
 *   **Type / Scope**: Local & CI provisioning script (executable Bash).
-*   **Proposed Changes**: Checks for `bun` on `PATH` or `$HOME/.bun/bin` (if missing, exits `1` and prints the official install command). Supports `--init` for initial bootstrap or reads [`.exact-version`](../../.exact-version) normally, clones/checks out `https://github.com/expo/exact.git` at `EXACT_CACHE_DIR` (default `~/.cache/lock-in/exact`) using `git checkout --detach <SHA>`, installs `node_modules` inside `EXACT_CACHE_DIR` (`bun install --frozen-lockfile`), builds the Rust CLI tools (`contract` and `exact-forma`) if absent, and when `CI != "true"` runs `cargo fetch --locked` and installs the `aarch64-linux-android` Hermes bundle when the Android Rust target is installed. Finally creates the `.exact/checkout` symlink to `EXACT_CACHE_DIR` and runs `bun exact.mjs --help` to initialize internal links.
+*   **Proposed Changes**: Checks for `bun` on `PATH` or `$HOME/.bun/bin` (if missing, exits `1` and prints the official install command). Supports `--init` for initial bootstrap or reads [`.exact-version`](../../.exact-version) normally, clones/checks out `https://github.com/expo/exact.git` at `EXACT_CACHE_DIR` (default `~/.cache/rigor/exact`) using `git checkout --detach <SHA>`, installs `node_modules` inside `EXACT_CACHE_DIR` (`bun install --frozen-lockfile`), builds the Rust CLI tools (`contract` and `exact-forma`) if absent, and when `CI != "true"` runs `cargo fetch --locked` and installs the `aarch64-linux-android` Hermes bundle when the Android Rust target is installed. Finally creates the `.exact/checkout` symlink to `EXACT_CACHE_DIR` and runs `bun exact.mjs --help` to initialize internal links.
 
 ##### 7. [`tools/doctor.sh`](../../tools/doctor.sh) (Create)
 
@@ -358,12 +358,12 @@ Implementation is divided into **4 incremental phases**, each ending with a veri
 ##### 8. [`app.json`](../../app.json) (Create)
 
 *   **Type / Scope**: Exact application manifest.
-*   **Proposed Changes**: Declare `$schema: ".exact/checkout/scripts/app.schema.json"`, `name: "Lock-in"`, `id: "com.lockin.app"`, `userInterfaceStyle: "dark"`, `host.linux.window` with initial size `1024x700` and minimum `720x500` (matching [`DESIGN.md`](../../DESIGN.md)), `host.android: {}`, and `deploy.store.linux: "0"`.
+*   **Proposed Changes**: Declare `$schema: ".exact/checkout/scripts/app.schema.json"`, `name: "Rigor"`, `id: "com.rigor.app"`, `userInterfaceStyle: "dark"`, `host.linux.window` with initial size `1024x700` and minimum `720x500` (matching [`DESIGN.md`](../../DESIGN.md)), `host.android: {}`, and `deploy.store.linux: "0"`.
 
 ##### 9. [`package.json`](../../package.json) (Create)
 
 *   **Type / Scope**: Repository script manifest.
-*   **Proposed Changes**: Set `"name": "lock-in"`, `"private": true`, `"dependencies": {}` (internal packages are resolved by `exact.mjs` through `.exact/checkout`), and define composite scripts:
+*   **Proposed Changes**: Set `"name": "rigor"`, `"private": true`, `"dependencies": {}` (internal packages are resolved by `exact.mjs` through `.exact/checkout`), and define composite scripts:
     *   `setup`: `./tools/setup-exact.sh`
     *   `doctor`: `./tools/doctor.sh`
     *   `types:gen`: `bun exact.mjs contract types app.contract -o app.contract.d.ts`
@@ -432,12 +432,12 @@ Implementation is divided into **4 incremental phases**, each ending with a veri
 ##### 17. [`core/db/client.ts`](../../core/db/client.ts) (Create)
 
 *   **Type / Scope**: Single SQLite connection manager (`core/db`).
-*   **Proposed Changes**: Export `const DB_PATH = 'app:/data/lock-in.db'`, `const DB_GRANT = 'sqlite.open app:/data/lock-in.db'`, and `openAppDb(storage: Storage, nowMs = 0): Promise<SqliteHandle>`. Caches the opening promise in a `WeakMap<Storage, Promise<SqliteHandle>>` so connections are reused per `Storage` instance (evicting on failure) without leaking across `reload` or test isolation. Runs `await runMigrations(db, nowMs)` on first open; Exact's SQLite host manages `WAL` and `foreign_keys` automatically.
+*   **Proposed Changes**: Export `const DB_PATH = 'app:/data/rigor.db'`, `const DB_GRANT = 'sqlite.open app:/data/rigor.db'`, and `openAppDb(storage: Storage, nowMs = 0): Promise<SqliteHandle>`. Caches the opening promise in a `WeakMap<Storage, Promise<SqliteHandle>>` so connections are reused per `Storage` instance (evicting on failure) without leaking across `reload` or test isolation. Runs `await runMigrations(db, nowMs)` on first open; Exact's SQLite host manages `WAL` and `foreign_keys` automatically.
 
 ##### 18. [`features/shell/ui.contract`](../../features/shell/ui.contract) (Create)
 
 *   **Type / Scope**: Empty shell Contract view (Linux/Android chrome and persisted state).
-*   **Proposed Changes**: Declare `shape UiState { activeRoute: string }`, `shape SaveReply { ok: bool }`, `shape Clock`, `shape Viewport`, resources `uiState = loadUiState()`, `clock = exactTime()`, and `viewport = exactViewport()`, mutation `routeSaved = saveActiveRoute(route, nowMs)` refreshing `uiState`, and component `Shell` (`props`: `currentRoute`, `userNavigated`, `onNavigate`). When `viewport.width == 0 or viewport.width >= 720` (Linux desktop), renders the `14.75rem` sidebar with the 4 root destinations and `// LISTAS` section; below `720px` (Android), renders the 4-tab bottom `tablist` (`bandeja`, `hoy`, `próximo`, `listas`, height `78`) with a `registro` link inside `listas`. On initial load, reads `uiState.activeRoute` without triggering `saveActiveRoute`; writes occur only on explicit `selectRoute(route)` actions (passing `clock.epochAtZero + performanceNow()`). Each screen renders a lowercase heading with static `_` cursor (`aria-hidden=true`), `[ ]` empty state, and fixed `testId`s (`sidebar`, `bottom-tabs`, `nav-inbox`, `nav-today`, `nav-upcoming`, `nav-lists`, `nav-logbook`, `view-title`, `empty-state`).
+*   **Proposed Changes**: Declare `shape UiState { activeRoute: string }`, `shape SaveReply { ok: bool }`, `shape Clock`, `shape Viewport`, resources `uiState = loadUiState()`, `clock = exactTime()`, and `viewport = exactViewport()`, mutation `routeSaved = saveActiveRoute(route, nowMs)` refreshing `uiState`, and component `Shell` (`props`: `currentRoute`, `userNavigated`, `onNavigate`). When `viewport.width == 0 or viewport.width >= 720` (Linux desktop), renders the `14.75rem` sidebar with the 4 root destinations and `LISTAS` section; below `720px` (Android), renders the 4-tab bottom `tablist` (`bandeja`, `hoy`, `próximo`, `listas`, height `78`) with a `registro` link inside `listas`. On initial load, reads `uiState.activeRoute` without triggering `saveActiveRoute`; writes occur only on explicit `selectRoute(route)` actions (passing `clock.epochAtZero + performanceNow()`). Each screen renders a lowercase heading with static `_` cursor (`aria-hidden=true`), `[ ]` empty state, and fixed `testId`s (`sidebar`, `bottom-tabs`, `nav-inbox`, `nav-today`, `nav-upcoming`, `nav-lists`, `nav-logbook`, `view-title`, `empty-state`).
 
 ##### 19. [`features/shell/data.ts`](../../features/shell/data.ts) (Create)
 
@@ -483,7 +483,7 @@ Implementation is divided into **4 incremental phases**, each ending with a veri
 ##### 26. [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) (Create)
 
 *   **Type / Scope**: GitHub Actions CI pipeline.
-*   **Proposed Changes**: Triggers on `push` to `main` and `pull_request`. Runs `actions/checkout@v4`, installs Bun (`oven-sh/setup-bun@v2`) and Rust (`dtolnay/rust-toolchain@stable`), restores/saves `actions/cache@v4` on `path: ~/.cache/lock-in/exact` with key `exact-tools-linux-${{ hashFiles('.exact-version') }}`, runs `./tools/setup-exact.sh` (building CLI binaries only on cache miss), and runs `bun run check:fast`.
+*   **Proposed Changes**: Triggers on `push` to `main` and `pull_request`. Runs `actions/checkout@v4`, installs Bun (`oven-sh/setup-bun@v2`) and Rust (`dtolnay/rust-toolchain@stable`), restores/saves `actions/cache@v4` on `path: ~/.cache/rigor/exact` with key `exact-tools-linux-${{ hashFiles('.exact-version') }}`, runs `./tools/setup-exact.sh` (building CLI binaries only on cache miss), and runs `bun run check:fast`.
 
 ##### 27. [`AGENTS.md`](../../AGENTS.md) (Create)
 
@@ -506,7 +506,7 @@ Implementation is divided into **4 incremental phases**, each ending with a veri
     *   Switch to `próximo` in the bottom tab bar, force-stop the app on the phone, reopen it, and confirm it launches directly on `próximo` (verifying persistence in the device's `ui_state` SQLite table).
     *   Edit copy in [`features/shell/ui.contract`](../../features/shell/ui.contract) and verify live reload on the phone without rebuilding the APK.
     *   Run `bun exact.mjs verify android` (light/dark, `fontScale >= 1.3`, `tree --ax`) against the connected device and confirm zero blocking findings.
-*   **CI Workflow Verification:** Push to GitHub or open a PR and confirm in GitHub Actions ([`ci.yml`](../../.github/workflows/ci.yml)) that the first run builds and caches `~/.cache/lock-in/exact` by [`.exact-version`](../../.exact-version), and a consecutive re-run completes `bun run check:fast` in under 60 seconds from cache.
+*   **CI Workflow Verification:** Push to GitHub or open a PR and confirm in GitHub Actions ([`ci.yml`](../../.github/workflows/ci.yml)) that the first run builds and caches `~/.cache/rigor/exact` by [`.exact-version`](../../.exact-version), and a consecutive re-run completes `bun run check:fast` in under 60 seconds from cache.
 
 --------------------------------------------------------------------------------
 

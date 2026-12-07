@@ -1,14 +1,14 @@
 {
   "$schema": ".exact/checkout/scripts/app.schema.json",
-  "name": "Lock-in",
-  "short_name": "Lock-in",
-  "id": "com.lockin.app",
+  "name": "Rigor",
+  "short_name": "Rigor",
+  "id": "com.rigor.app",
   "start_url": "/",
   "display": "standalone",
   "userInterfaceStyle": "dark",
   "app": {
-    "id": "com.lockin.app",
-    "name": "Lock-in"
+    "id": "com.rigor.app",
+    "name": "Rigor"
   },
   "host": {
     "linux": {

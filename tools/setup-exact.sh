@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION_FILE="$ROOT_DIR/.exact-version"
-EXACT_CACHE_DIR="${EXACT_CACHE_DIR:-$HOME/.cache/lock-in/exact}"
+EXACT_CACHE_DIR="${EXACT_CACHE_DIR:-$HOME/.cache/rigor/exact}"
 EXACT_REPO_URL="${EXACT_REPO_URL:-https://github.com/expo/exact.git}"
 INIT_MODE=0
 

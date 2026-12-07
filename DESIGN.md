@@ -1,16 +1,16 @@
 ---
 version: alpha
-name: Lock-in — Turquesa Terminal
+name: Rigor — Turquesa Terminal
 description: Sistema de diseño dark-first de estética terminal en turquesa fósforo y JetBrains Mono integral, optimizado para Exact en Android y Linux.
 ---
 
-# Lock-in — Turquesa Terminal
+# Rigor — Turquesa Terminal
 
 ## Overview
 
-**Lock-in** adopta la estética **Turquesa Terminal**: una interfaz inspirada en los monitores de fósforo y las herramientas de línea de comandos, trasladada a un gestor de tareas personal multiplataforma en **Exact** (Android y Linux).
+**Rigor** adopta la estética **Turquesa Terminal**: una interfaz inspirada en los monitores de fósforo y las herramientas de línea de comandos, trasladada a un gestor de tareas personal multiplataforma en **Exact** (Android y Linux).
 
-La interfaz está pensada primero para **modo oscuro** y diseñada para minimizar la fatiga visual en sesiones largas de trabajo y estudio. Prioriza el alto contraste, la densidad informativa limpia y la ausencia total de ruido decorativo: todo se construye con una única familia tipográfica monoespaciada (**JetBrains Mono**), bordes finos de `1px`, esquinas casi rectas (`2px`) y casillas a `90°`.
+La interfaz está pensada primero para **modo oscuro** y diseñada para minimizar la fatiga visual en sesiones largas de trabajo y estudio. Prioriza el alto contraste, la densidad informativa limpia y la ausencia total de ruido decorativo: todo se construye con una única familia tipográfica monoespaciada (**JetBrains Mono**), superficies tonales limpias sin bordes por defecto, esquinas casi rectas (`2px`) y casillas a `90°`.
 
 El foco visual principal de cada vista diaria (`hoy_`) es una tarjeta segmentada de progreso del día que muestra cuántas tareas faltan para cerrar la jornada. El turquesa fósforo (`#20E0CC`) se reserva estrictamente para lo accionable, lo seleccionado y el progreso completado; en Android, un acento nativo turquesa profundo (`#006B66` / `#007872`) alimenta el esquema de Material 3 para que los controles del sistema y las piezas propias pertenezcan a la misma familia cromática.
 
@@ -22,7 +22,7 @@ La paleta se organiza en dos capas para respetar la regla de contraste de Exact 
 - **Accent Native / Turquesa Profundo (`#006B66` claro / `#007872` oscuro):** Semilla de `AccentColor` en `app.forma`. Garantiza `6.37:1` (claro) y `5.34:1` (oscuro) frente a texto blanco en botones rellenos nativos y genera un esquema armónico de Material 3 en Android.
 - **Superficies Oscuras (`#080D0E`, `#101719`, `#0C1214`):** Negros abisales con un matiz cian-pizarra muy sutil que evitan el negro puro sin ensuciar el fósforo turquesa.
 - **Superficies Claras (`#F0F5F5`, `#FAFDFD`, `#E5EFEF`):** Papel mineral frío para el modo claro. En modo claro la marca se invierte (relleno `#0A1416` con tinta `#20E0CC`, contraste `11.20:1`) porque el turquesa brillante no contrasta sobre fondos claros.
-- **Semánticos (`error` y `warning`):** Rojo coral (`#FF6B6B` / `#B8252A`) para tareas vencidas (`// vencidas`) y acciones destructivas; ámbar cálido (`#F5B841` / `#855100`) para fechas límite (`deadline`) y tareas recurrentes pausadas (`paused`).
+- **Semánticos (`error` y `warning`):** Rojo coral (`#FF6B6B` / `#B8252A`) para tareas vencidas (`VENCIDAS`) y acciones destructivas; ámbar cálido (`#F5B841` / `#855100`) para fechas límite (`deadline`) y tareas recurrentes pausadas (`paused`).
 
 ```yaml
 colors:
@@ -67,7 +67,7 @@ Toda la aplicación utiliza una **única familia tipográfica empaquetada**: **J
 
 - **Títulos de vista (`headline-lg`):** En **minúsculas** (`hoy`, `bandeja`, `próximo`, `registro`), peso `700`, seguidos de un cursor decorativo `_` en `accent.text` marcado con `aria-hidden=true`.
 - **Cuerpo de tareas (`body-md`):** `0.9375rem` (equivalente a `15px` en raíz `16px`), peso `400` y `lineHeight: 1.55` para sostener una lectura cómoda incluso en títulos largos de tareas y notas.
-- **Encabezados de sección (`label-md`):** Mayúsculas técnicas con `letterSpacing: 0.1em` y prefijo visual `// ` (`aria-hidden=true`).
+- **Encabezados de sección (`label-md`):** Mayúsculas técnicas con `letterSpacing: 0.1em` sin prefijos decorativos (`LISTAS`, `VENCIDAS`, `HOY`).
 - **Números tabulares (`numeric-lg`, `label-sm`):** Activan `"tnum" 1` (`fontFeature`) para que contadores (`2/5`), horas (`10:00`) y fechas (`vie 04.12`) nunca salten al actualizarse.
 - **Escala relativa (`rem`):** Todos los tamaños se expresan en `rem` (y en Exact se enlazan con estilos de texto de plataforma cuando corresponde) para respetar el tamaño de fuente del usuario en Android (`fontScale`) y evitar advertencias `forma-type-fixed`.
 
@@ -145,9 +145,9 @@ El espaciado sigue una **escala estricta de base `4px` / `8px`**, adaptando la e
 
 - **Escritorio Linux (ancho ≥ `720px`):** Disposición de **dos paneles** con barra lateral fija (`236px`) para vistas inteligentes (`bandeja`, `hoy`, `próximo`, `registro`), grupos colapsables y listas personalizadas, más área principal fluida con margen horizontal de `24px`. En vistas detalle o edición dividida se activa `navigationSplit="split"`.
 - **Android (móvil estrecho, `< 720px` / `360dp`–`430dp`):** Navegación minimalista dirigida por gestos basada en **Hub + hoja modal a pantalla completa** (sin barra de pestañas inferior, eliminando cromo persistente en pantalla), preservando estrictamente la geometría recta (`0px`/`2px`) de *Turquesa Terminal*:
-  - **Ruta base (`hub` / Dashboard):** Barra superior con ícono de búsqueda a la izquierda y ajustes a la derecha (sin avatar ni cromo de cuenta, estrictamente local-first), fila de **4 botones cuadrados (`2px`) de solo ícono** con `aria-label` obligatorio (`bandeja`, `hoy`, `próximo`, `registro`), cuadrícula de **listas del usuario** en tarjetas `2px` con ícono, nombre y contador numérico tabular de tareas pendientes, y un único **FAB `+` (`2px`) centrado abajo** para crear una nueva lista.
-  - **Vista de módulo / lista (hoja modal sobre el Hub):** La app abre directamente en `bandeja` presentada sobre el Hub mediante `navigationPresentation="modal"`, `navigationDetent="large"` y `navigationFullSizeContent="true"` (hoja nativa de Material 3 que se extiende bajo la barra de estado). Tocar cualquier vista inteligente o tarjeta de lista en el Hub desliza el módulo hacia arriba a pantalla completa; **arrastrar hacia abajo (pull-down)** o usar el gesto **Atrás** del sistema descarta el módulo y revela el Hub debajo.
-  - **Estructura interna del módulo:** Cabecera centrada (ícono, título en minúsculas con cursor `_` estático, contador sutil de pendientes y botón de menú `...`), estado vacío minimalista (`[ ]`) y un único **FAB `+` (`2px`) centrado abajo** para crear tareas, con soporte de **pulsación larga (`contextPopover` / `contextmenu`)** para acciones secundarias (como crear encabezados u opciones del elemento).
+  - **Ruta base (`hub` / Dashboard):** Barra superior con ícono de búsqueda (`1.375rem` en botón `48×48` sin borde sobre `surface.card`) a la izquierda y ajustes a la derecha (sin avatar ni cromo de cuenta, estrictamente local-first); fila de **4 botones cuadrados (`2px`, altura `64`) de solo ícono** con `aria-label` obligatorio (`bandeja`, `hoy`, `próximo`, `registro`) y símbolo ampliado a **`1.625rem`**, que aplican la **excepción de borde** (comparten `surface.page` como fondo con borde `1px solid line.hairline`); cuadrícula de **listas del usuario** en tarjetas `2px` sin borde sobre `surface.card` con ícono (`1.375rem`), nombre y contador numérico tabular de tareas pendientes; y un único **FAB `+` (`56×56`, `2px`, símbolo `1.5rem`) centrado abajo** para crear una nueva lista.
+  - **Vista de módulo / lista (hoja a pantalla completa sobre el Hub):** La app abre directamente en `bandeja` presentada sobre el Hub mediante `navigationPresentation="fullscreen"`, `navigationBar="none"`, `background-color="transparent"` y áreas seguras con `var(--exact-safe-area-inset-*)`. Tocar cualquier vista inteligente o tarjeta de lista en el Hub desliza el módulo hacia arriba (`::view-transition-new`, `cubic-bezier(0.2, 0, 0, 1)`); **arrastrar o lanzar hacia abajo (`pan` + `panrelease` + `-exact-spring` + `-exact-translate-velocity`)** preserva la velocidad del dedo hasta el borde inferior sin pausas intermedias y revela el Hub debajo, mientras que el gesto **Atrás** del sistema o el botón `←` cierran con `::view-transition-old`.
+  - **Estructura interna del módulo:** Cabecera centrada (botón de retorno, ícono `1.375rem`, título en minúsculas con cursor `_` estático, contador sutil de pendientes y botón de menú `...`), estado vacío minimalista (`[ ]`) y un único **FAB `+` (`56×56`, `2px`, símbolo `1.5rem`) centrado abajo** para crear tareas, con soporte de **pulsación larga (`contextPopover` / `contextmenu`)** para acciones secundarias (como crear encabezados u opciones del elemento).
 - **Áreas seguras e insets:** Exact gestiona los bordes del sistema (`edges`), el teclado virtual y las barras nativas; nunca se codifican paddings fijos para la barra de estado o gestos.
 - **Anchos escalables:** Todo contenedor de texto evita `width` o `max-width` fijos en `px` que recorten contenido al aumentar el tamaño de fuente (`lower-text-px-width`), prefiriendo `flex=1` con `min-width=0` o cotas en `rem`.
 
@@ -164,7 +164,7 @@ spacing:
       columns: 4
       gutter: 12px
       margin: 16px
-      fab-size: 52px
+      fab-size: 56px
     desktop:
       columns: 12
       gutter: 24px
@@ -175,14 +175,14 @@ spacing:
 
 ## Elevation & Depth
 
-La profundidad es **plana y estructural**: no se utilizan sombras proyectadas (`box-shadow`) en tarjetas, botones, chips ni en el botón flotante (FAB). La jerarquía visual se establece únicamente mediante:
+La profundidad es **plana y tonal**: no se utilizan sombras proyectadas (`box-shadow`) ni bordes genéricos en tarjetas, listas, botones o contenedores elevados (evitando el ruido visual tipo *slop* en Android). La jerarquía visual se establece mediante:
 
-1. **Líneas finas de `1px` (`border`):** Separan la barra lateral del área principal, delimitan contenedores (`surface-container`) y enmarcan etiquetas `#hashtag`.
-2. **Acento de borde (`1px solid accent-text`):** Distingue las superficies activas de mayor prioridad: la tarjeta de enfoque diario (`focus-card`), el borde superior (`2px`) del editor inferior de tareas (`task-editor-sheet`) y la barra flotante de selección múltiple (`action-toolbar`).
-3. **Diferencia por host en listas de tareas:**
+1. **Superficies tonales sin bordes (regla general):** El contraste directo entre `surface` (`#080D0E` oscuro / `#F0F5F5` claro) y `surface-container` (`#101719` oscuro / `#FAFDFD` claro) delimita tarjetas de listas, botones de acción (`hub-search`, `hub-settings`) y contenedores (`empty-state`) sin necesidad de trazos `border`. `surface-container-low` se reserva para barras de navegación y cabecera de ventana.
+2. **Excepción de elementos con borde (`1px solid line.hairline`):** Todo elemento o botón que conserve un borde debe **compartir exactamente el color de fondo de su superficie padre (`surface`)** en lugar de combinar relleno elevado (`surface-container`) y borde a la vez. Esta excepción se aplica a los **4 botones de módulos del menú principal (Hub)** (`bandeja`, `hoy`, `próximo`, `registro`), además del divisor estructural lateral en escritorio (`border-right` del sidebar) y etiquetas `#hashtag` sobre fondo de página.
+3. **Acento de borde (`1px solid accent-text`):** Reservado exclusivamente a superficies activas de mayor prioridad: la tarjeta de enfoque diario (`focus-card`), el borde superior (`2px`) del editor inferior de tareas (`task-editor-sheet`) y la barra flotante de selección múltiple (`action-toolbar`).
+4. **Diferencia por host en listas de tareas:**
    - **Linux:** El escritorio dibuja una línea divisoria de `1px` entre filas de tareas (`list` por defecto en host pintado).
-   - **Android:** Las listas siguen la convención de Material 3 **sin líneas entre filas**, apoyándose en el ritmo vertical (`10px` de padding) y el contraste tonal.
-4. **Superficies tonales:** `surface` (fondo de página), `surface-container-low` (barras de navegación y cabecera de ventana) y `surface-container` (tarjetas y bloques elevados).
+   - **Android:** Las listas siguen la convención de Material 3 **sin líneas ni bordes entre filas ni alrededor del contenedor**, apoyándose en el ritmo vertical (`10px` de padding) y el contraste tonal.
 
 ## Shapes
 
@@ -240,7 +240,7 @@ motion:
 ## Voice & Content Strategy
 
 - **Tono de voz:** Seco, directo y operativo. Evita exclamaciones, frases motivacionales exageradas y relleno conversacional. El foco está en el dato accionable (`3 restantes para cerrar el día`, no `¡Genial, ya casi terminas!`).
-- **Mayúsculas y minúsculas:** **Minúsculas** en títulos de vista (`hoy_`, `bandeja_`, `próximo_`, `registro_`), etiquetas de botones (`guardar`, `cancelar`, `eliminar`, `ver`), ítems de navegación y nombres de listas/etiquetas con `#`. Las siglas o acrónimos en el contenido del usuario (`PR`, `API`) se respetan intactos. Los encabezados de sección (`// VENCIDAS`, `// HOY`) van en mayúsculas compactas con prefijo `// `.
+- **Mayúsculas y minúsculas:** **Minúsculas** en títulos de vista (`hoy_`, `bandeja_`, `próximo_`, `registro_`), etiquetas de botones (`guardar`, `cancelar`, `eliminar`, `ver`), ítems de navegación y nombres de listas/etiquetas con `#`. Las siglas o acrónimos en el contenido del usuario (`PR`, `API`) se respetan intactos. Los encabezados de sección (`VENCIDAS`, `HOY`, `LISTAS`) van en mayúsculas compactas con `letterSpacing: 0.1em`.
 - **Terminología canónica:**
   - Vistas principales: **bandeja** (no *inbox* ni *entrada*), **hoy**, **próximo** (no *próximamente* ni *agenda*), **registro** (no *historial* ni *logbook*).
   - Organización: **grupo**, **lista**, **encabezado**, **etiqueta** (`#tag`).
@@ -345,10 +345,12 @@ components:
 - **Don't** asignar el turquesa brillante (`#20E0CC`) a `AccentColor`: provocaría advertencias `forma-contrast` bajo texto blanco en botones rellenos.
 - **Do** invertir la marca en modo claro (`#0A1416` de relleno con texto `#20E0CC`) para mantener contraste AAA (`11.20:1`) en selecciones, FAB y snackbars.
 - **Don't** aplicar `background-color`, `border` o `font-size` directamente sobre controles de plataforma (`button` con `buttonStyle`, inputs nativos o barras) salvo cuando se declare un control propio sin `buttonStyle`.
-- **Do** marcar el prefijo `// ` de encabezados y el cursor `_` del título con `aria-hidden=true` para mantener limpio el árbol de accesibilidad (`verify` / `tree --ax`).
+- **Do** marcar el cursor `_` del título con `aria-hidden=true` para mantener limpio el árbol de accesibilidad (`verify` / `tree --ax`).
 - **Don't** hacer parpadear el cursor `_` ni añadir sombras difuminadas (`box-shadow`) en tarjetas o botones.
 - **Do** usar exclusivamente símbolos de Exact (`image "symbol:..."` o `app.forma` `icons`) para toda la iconografía, con `aria-label` en botones de solo ícono y `aria-hidden=true` junto a texto redundante.
 - **Don't** usar emojis ni caracteres Unicode (como `★`, `▦`, `☑`) como íconos de interfaz.
+- **Do** delimitar listas, tarjetas y botones elevados mediante contraste tonal (`surface.card` sobre `surface.page`) sin bordes; y cuando un elemento conserve borde (`line.hairline`), hacer que comparta `surface.page` como fondo (excepción aplicada a los 4 botones de módulos del Hub).
+- **Don't** añadir bordes `1px` alrededor de tarjetas `surface.card`, listas o botones elevados en Android.
 - **Do** mantener `width` en `rem` o `flex=1` con `min-width=0` en filas de tareas para que la vista pase la verificación de tamaño de texto máximo en Android y Linux sin desbordes.
 - **Don't** mezclar radios redondeados (`12px`–`20px`) ni casillas circulares dentro del sistema: todas las aristas son `0px` o `2px`.
 
@@ -391,7 +393,7 @@ theme
 | Aspecto | Android (host pintado Material 3) | Linux (host pintado escritorio) |
 | :--- | :--- | :--- |
 | **Acento raíz** | `AccentColor` en `app.forma` siembra todo el esquema M3. | Definir además `accent-color` en la raíz para teñir controles. |
-| **Navegación principal** | Hub base + módulos en hoja modal a pantalla completa (`navigationPresentation="modal"`, `navigationDetent="large"`, `navigationFullSizeContent="true"`, sin `tablist` inferior). Pull-down o Atrás revelan el Hub. | Barra lateral fija (`236px`) con vistas inteligentes, grupos y listas. |
+| **Navegación principal** | Hub base + módulos en hoja a pantalla completa (`navigationPresentation="fullscreen"`, `background-color="transparent"`, `pan`/`panrelease` + `-exact-spring` + `-exact-translate-velocity` y `::view-transition-*`, sin `tablist` inferior). Preserva el impulso al lanzar hacia abajo. | Barra lateral fija (`236px`) con vistas inteligentes, grupos y listas. |
 | **Filas de lista** | `list` nativo sin líneas entre filas; swipe para eliminar y long-press (`contextPopover` / `contextmenu`) para menú. | `list` con línea de `1px` entre filas; hover revela papelera y `⋮`, click derecho abre menú contextual. |
 | **Encabezado (`header`)** | En el Hub: barra superior de solo íconos (búsqueda y ajustes). En módulos: cabecera centrada propia (`navigationBar="none"`) con ícono, título minúsculas + `_`, contador y menú `...`. | Dibuja el `header` tal cual escrito; soporta atajos (`Double Shift` para búsqueda global, `Ctrl+Click` / `Shift+Click`). |
 | **Verificación Exact** | `bun exact.mjs forma check .` + `bun exact.mjs verify android` (light/dark, `fontScale >= 1.3`, `tree --ax`). | `bun exact.mjs forma check .` + `bun exact.mjs linux` + `bun exact.mjs test linux` + `agent linux`. |

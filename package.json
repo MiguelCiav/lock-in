@@ -1,5 +1,5 @@
 {
-  "name": "lock-in",
+  "name": "rigor",
   "private": true,
   "scripts": {
     "setup": "./tools/setup-exact.sh",

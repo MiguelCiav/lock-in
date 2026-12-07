@@ -11,6 +11,13 @@ shape Clock
 shape Viewport
   width: number
   height: number
+  prefersReducedMotion: bool
+
+keyframes module-enter
+  from translate="0px 100%"
+
+keyframes module-exit
+  to translate="0px 100%"
 
 fn routeTitle(route: string): string = (
   route == "inbox" ? "bandeja"
@@ -36,6 +43,109 @@ fn routeEmptyCopy(route: string): string = (
   : "sin tareas para hoy"
 )
 
+component ModuleSheet
+  props
+    route: string
+    visitId: string
+    viewportHeight: number
+    still: bool
+    statusNotice: string
+    onDismiss: action
+    onGestureDismiss: action
+    onNotify: action
+
+  state dragY = 0
+  state dragging = false
+  state dismissing = false
+  state released = false
+  state releaseVelocity = "0 0"
+
+  action onPan(dx: number, dy: number)
+    if not dismissing
+      dragging = true
+      released = false
+      let nextY = dragY + dy
+      dragY = nextY < 0 ? 0 : nextY
+
+  action onPanRelease(vx: number, vy: number)
+    if not dismissing
+      dragging = false
+      let threshold = viewportHeight > 0 ? viewportHeight * 0.25 : 200
+      if vy > 320 or dragY > threshold
+        let flingVy = vy > 1100 ? vy : 1100
+        dismissing = true
+        released = true
+        releaseVelocity = `0 ${round(flingVy)}`
+        dragY = viewportHeight > 0 ? viewportHeight : 900
+      else
+        released = true
+        releaseVelocity = `0 ${round(vy)}`
+        dragY = 0
+
+  action completeGestureDismiss
+    onGestureDismiss(visitId)
+
+  task dismissTimer when dismissing key=visitId
+    after(220, completeGestureDismiss)
+
+  view
+    column flex=1 min-height=0 background-color="surface.page"
+      box-sizing="border-box"
+      padding-top="var(--exact-safe-area-inset-top)"
+      padding-bottom="var(--exact-safe-area-inset-bottom)"
+      padding-left="calc(16px + var(--exact-safe-area-inset-left))"
+      padding-right="calc(16px + var(--exact-safe-area-inset-right))"
+      gap=16
+      touch-action="pan-x"
+      pan=onPan panrelease=onPanRelease
+      translate=`0px ${round(dragY)}px`
+      -exact-translate-velocity=(released ? releaseVelocity : none)
+      transition=(dragging or still ? "none" : (dismissing ? "translate -exact-spring(280, 34, 1)" : "translate -exact-spring(380, 38, 1)"))
+      row width="100%" align-items="center" justify-content="space-between" padding-top=8
+        button appearance="none" press=onDismiss aria-label="volver al hub" testId="module-dismiss"
+          width=48 height=48 border-radius=2 background-color="transparent" color="text.muted"
+          display="flex" align-items="center" justify-content="center"
+          image "symbol:back" font-size="1.375rem" aria-hidden=true
+
+        column flex=1 min-width=0 align-items="center" gap=2
+          row align-items="center" justify-content="center" gap=8
+            image routeSymbol(route) font-size="1.375rem" aria-hidden=true color="accent.text"
+            row align-items="baseline" gap=2
+              text routeTitle(route) role="heading" aria-level=1
+                font-size="1.25rem" font-weight=700 color="text.primary" testId="view-title"
+              text "_" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
+          text "0 pendientes" font-size="0.75rem" color="text.muted" font-variant-numeric="tabular-nums" testId="module-count"
+
+        button appearance="none" popovertarget=`module-menu-${route}` aria-label="opciones" testId="module-menu-btn"
+          width=48 height=48 border-radius=2 background-color="transparent" color="text.muted"
+          display="flex" align-items="center" justify-content="center"
+          image "symbol:ellipsis" font-size="1.375rem" aria-hidden=true
+
+      column flex=1 min-height=0 justify-content="center" align-items="center" gap=12
+        background-color="surface.card" border-radius=2
+        padding=20 testId="empty-state"
+        text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
+        text routeEmptyCopy(route) font-size="0.9375rem" color="text.muted" text-align="center"
+        if statusNotice != ""
+          text statusNotice font-size="0.75rem" color="accent.text" testId="module-status"
+
+      row width="100%" justify-content="center" padding-top=8 padding-bottom=12
+        button appearance="none" press=onNotify("añadir tarea") contextPopover=`fab-menu-${route}`
+          aria-label="añadir tarea" testId="module-fab-add"
+          width=56 height=56 border-radius=2 background-color="brand.fill" color="ink.on-brand"
+          display="flex" align-items="center" justify-content="center"
+          image "symbol:add" font-size="1.5rem" aria-hidden=true
+
+      column id=`module-menu-${route}` popover="auto" role="menu"
+        button press=onDismiss testId="module-menu-hub"
+          text "volver al hub"
+
+      column id=`fab-menu-${route}` popover="auto" role="menu"
+        button press=onNotify("añadir tarea") testId="fab-menu-task"
+          text "añadir tarea"
+        button press=onNotify("añadir encabezado") testId="fab-menu-heading"
+          text "añadir encabezado"
+
 component Shell
   props
     nav: Router
@@ -47,6 +157,7 @@ component Shell
 
   state mobileBooted = false
   state statusNotice = ""
+  state dismissedVisitId = ""
 
   resource uiState = loadUiState() as shape UiState else empty()
   resource clock = exactTime() as shape Clock else empty()
@@ -54,6 +165,7 @@ component Shell
   mutation routeSaved as shape SaveReply refreshes uiState
 
   derive isWide = viewport.width == 0 or viewport.width >= 720
+  derive still = viewport.prefersReducedMotion
   derive desktopRoute = (
     userNavigated
       ? (top(nav).name == "hub" ? "today" : top(nav).name)
@@ -77,12 +189,21 @@ component Shell
   action selectRoute(route: string)
     let nowMs = clock.epochAtZero + performanceNow()
     statusNotice = ""
+    dismissedVisitId = ""
     onOpenRoute(route)
     send routeSaved = saveActiveRoute(route, nowMs)
 
   action dismissToHub
     let nowMs = clock.epochAtZero + performanceNow()
     statusNotice = ""
+    dismissedVisitId = ""
+    onDismissModule()
+    send routeSaved = saveActiveRoute("hub", nowMs)
+
+  action dismissFromGesture(visitId: string)
+    let nowMs = clock.epochAtZero + performanceNow()
+    statusNotice = ""
+    dismissedVisitId = visitId
     onDismissModule()
     send routeSaved = saveActiveRoute("hub", nowMs)
 
@@ -98,7 +219,7 @@ component Shell
           column width="14.75rem" height="100%" background-color="surface.sidebar"
             border-right="1px solid line.hairline" padding=16 gap=8 testId="sidebar"
             row align-items="center" gap=6 padding-bottom=12
-              text "lock-in" font-weight=700 font-size="1rem" color="text.primary"
+              text "rigor" font-weight=700 font-size="1rem" color="text.primary"
               text "_" font-weight=700 font-size="1rem" color="accent.text" aria-hidden=true
 
             button appearance="none" press=selectRoute("inbox") testId="nav-inbox"
@@ -133,8 +254,7 @@ component Shell
               image "symbol:history" aria-hidden=true
               text "registro" font-size="0.875rem" font-weight=(desktopRoute == "logbook" ? 700 : 400)
 
-            row padding-top=16 padding-bottom=4 gap=4 align-items="center"
-              text "//" font-size="0.75rem" font-weight=700 color="text.muted" aria-hidden=true
+            row padding-top=16 padding-bottom=4 align-items="center"
               text "LISTAS" font-size="0.75rem" font-weight=700 color="text.muted" letter-spacing="0.1em"
 
             button appearance="none" press=selectRoute("lists") testId="nav-lists"
@@ -152,7 +272,7 @@ component Shell
               text "_" font-size="1.6rem" font-weight=700 color="accent.text" aria-hidden=true
 
             column flex=1 min-height=0 justify-content="center" align-items="center" gap=12
-              background-color="surface.card" border="1px solid line.hairline" border-radius=2
+              background-color="surface.card" border-radius=2
               padding=24 testId="empty-state"
               text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
               text routeEmptyCopy(desktopRoute) font-size="0.9375rem" color="text.muted"
@@ -164,58 +284,55 @@ component Shell
               padding=16 gap=20 testId="mobile-hub"
               row align-items="center" justify-content="space-between" width="100%"
                 button appearance="none" press=notifyAction("buscar") aria-label="buscar" testId="hub-search"
-                  width=44 height=44 border-radius=2 background-color="surface.card"
-                  border="1px solid line.hairline" color="text.primary"
+                  width=48 height=48 border-radius=2 background-color="surface.card" color="text.primary"
                   display="flex" align-items="center" justify-content="center"
-                  image "symbol:search" aria-hidden=true
+                  image "symbol:search" font-size="1.375rem" aria-hidden=true
 
                 row align-items="baseline" gap=2
-                  text "lock-in" role="heading" aria-level=1 font-size="1rem" font-weight=700 color="text.primary" testId="hub-title"
+                  text "rigor" role="heading" aria-level=1 font-size="1rem" font-weight=700 color="text.primary" testId="hub-title"
                   text "_" font-size="1rem" font-weight=700 color="accent.text" aria-hidden=true
 
                 button appearance="none" press=notifyAction("ajustes") aria-label="ajustes" testId="hub-settings"
-                  width=44 height=44 border-radius=2 background-color="surface.card"
-                  border="1px solid line.hairline" color="text.primary"
+                  width=48 height=48 border-radius=2 background-color="surface.card" color="text.primary"
                   display="flex" align-items="center" justify-content="center"
-                  image "symbol:settings" aria-hidden=true
+                  image "symbol:settings" font-size="1.375rem" aria-hidden=true
 
               row gap=12 width="100%" testId="hub-smart-views"
                 button appearance="none" press=selectRoute("inbox") aria-label="bandeja" testId="hub-nav-inbox"
-                  flex=1 height=56 border-radius=2 background-color="surface.card"
+                  flex=1 height=64 border-radius=2 background-color="surface.page"
                   border="1px solid line.hairline" color="accent.text"
                   display="flex" align-items="center" justify-content="center"
-                  image "symbol:mail" aria-hidden=true
+                  image "symbol:mail" font-size="1.625rem" aria-hidden=true
 
                 button appearance="none" press=selectRoute("today") aria-label="hoy" testId="hub-nav-today"
-                  flex=1 height=56 border-radius=2 background-color="surface.card"
+                  flex=1 height=64 border-radius=2 background-color="surface.page"
                   border="1px solid line.hairline" color="accent.text"
                   display="flex" align-items="center" justify-content="center"
-                  image "symbol:star" aria-hidden=true
+                  image "symbol:star" font-size="1.625rem" aria-hidden=true
 
                 button appearance="none" press=selectRoute("upcoming") aria-label="próximo" testId="hub-nav-upcoming"
-                  flex=1 height=56 border-radius=2 background-color="surface.card"
+                  flex=1 height=64 border-radius=2 background-color="surface.page"
                   border="1px solid line.hairline" color="accent.text"
                   display="flex" align-items="center" justify-content="center"
-                  image "symbol:calendar" aria-hidden=true
+                  image "symbol:calendar" font-size="1.625rem" aria-hidden=true
 
                 button appearance="none" press=selectRoute("logbook") aria-label="registro" testId="hub-nav-logbook"
-                  flex=1 height=56 border-radius=2 background-color="surface.card"
+                  flex=1 height=64 border-radius=2 background-color="surface.page"
                   border="1px solid line.hairline" color="accent.text"
                   display="flex" align-items="center" justify-content="center"
-                  image "symbol:history" aria-hidden=true
+                  image "symbol:history" font-size="1.625rem" aria-hidden=true
 
               column flex=1 min-height=0 gap=12 width="100%"
-                row gap=4 align-items="center"
-                  text "//" font-size="0.75rem" font-weight=700 color="text.muted" aria-hidden=true
+                row align-items="center"
                   text "LISTAS" font-size="0.75rem" font-weight=700 color="text.muted" letter-spacing="0.1em"
 
                 row gap=12 width="100%" testId="hub-lists-grid"
                   button appearance="none" press=selectRoute("lists") contextPopover="hub-list-menu"
                     testId="hub-list-personal" flex=1 min-width=0 padding=14 border-radius=2
-                    background-color="surface.card" border="1px solid line.hairline" color="text.primary"
+                    background-color="surface.card" color="text.primary"
                     display="flex" flex-direction="column" gap=12 align-items="flex-start"
                     row width="100%" align-items="center" justify-content="space-between"
-                      image "symbol:list" aria-hidden=true color="accent.text"
+                      image "symbol:list" font-size="1.375rem" aria-hidden=true color="accent.text"
                       text "0" font-size="0.75rem" font-weight=700 color="text.muted" font-variant-numeric="tabular-nums"
                     text "personal" font-size="0.875rem" font-weight=700 color="text.primary"
 
@@ -226,59 +343,28 @@ component Shell
 
               row width="100%" justify-content="center" padding-top=8 padding-bottom=8
                 button appearance="none" press=notifyAction("nueva lista") aria-label="nueva lista" testId="hub-fab-add"
-                  width=52 height=52 border-radius=2 background-color="brand.fill" color="ink.on-brand"
+                  width=56 height=56 border-radius=2 background-color="brand.fill" color="ink.on-brand"
                   display="flex" align-items="center" justify-content="center"
-                  image "symbol:add" aria-hidden=true
+                  image "symbol:add" font-size="1.5rem" aria-hidden=true
 
               column id="hub-list-menu" popover="auto" role="menu"
                 button press=selectRoute("lists") testId="hub-list-menu-open"
                   text "abrir lista"
           else
-            column navigationKey=`${e.id}` navigationPresentation="modal" navigationDetent="large"
-              navigationFullSizeContent="true" navigationGrabber="hidden" navigationBar="none"
-              position="absolute" inset=0 display="flex" flex-direction="column"
-              background-color="surface.page" padding=16 gap=16 testId=`mobile-module-${e.name}`
-              row width="100%" align-items="center" justify-content="space-between"
-                button appearance="none" press=dismissToHub aria-label="volver al hub" testId="module-dismiss"
-                  width=44 height=44 border-radius=2 background-color="transparent" color="text.muted"
-                  display="flex" align-items="center" justify-content="center"
-                  image "symbol:back" aria-hidden=true
-
-                column flex=1 min-width=0 align-items="center" gap=2
-                  row align-items="center" justify-content="center" gap=6
-                    image routeSymbol(e.name) aria-hidden=true color="accent.text"
-                    row align-items="baseline" gap=2
-                      text routeTitle(e.name) role="heading" aria-level=1
-                        font-size="1.25rem" font-weight=700 color="text.primary" testId="view-title"
-                      text "_" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
-                  text "0 pendientes" font-size="0.75rem" color="text.muted" font-variant-numeric="tabular-nums" testId="module-count"
-
-                button appearance="none" popovertarget=`module-menu-${e.name}` aria-label="opciones" testId="module-menu-btn"
-                  width=44 height=44 border-radius=2 background-color="transparent" color="text.muted"
-                  display="flex" align-items="center" justify-content="center"
-                  image "symbol:ellipsis" aria-hidden=true
-
-              column flex=1 min-height=0 justify-content="center" align-items="center" gap=12
-                background-color="surface.card" border="1px solid line.hairline" border-radius=2
-                padding=20 testId="empty-state"
-                text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
-                text routeEmptyCopy(e.name) font-size="0.9375rem" color="text.muted" text-align="center"
-                if statusNotice != ""
-                  text statusNotice font-size="0.75rem" color="accent.text" testId="module-status"
-
-              row width="100%" justify-content="center" padding-top=8 padding-bottom=8
-                button appearance="none" press=notifyAction("añadir tarea") contextPopover=`fab-menu-${e.name}`
-                  aria-label="añadir tarea" testId="module-fab-add"
-                  width=52 height=52 border-radius=2 background-color="brand.fill" color="ink.on-brand"
-                  display="flex" align-items="center" justify-content="center"
-                  image "symbol:add" aria-hidden=true
-
-              column id=`module-menu-${e.name}` popover="auto" role="menu"
-                button press=dismissToHub testId="module-menu-hub"
-                  text "volver al hub"
-
-              column id=`fab-menu-${e.name}` popover="auto" role="menu"
-                button press=notifyAction("añadir tarea") testId="fab-menu-task"
-                  text "añadir tarea"
-                button press=notifyAction("añadir encabezado") testId="fab-menu-heading"
-                  text "añadir encabezado"
+            column navigationKey=`${e.id}` navigationPresentation="fullscreen" navigationBar="none"
+              position="absolute" inset=0 -exact-safe-area="none" background-color="transparent"
+              display="flex" flex-direction="column" testId=`mobile-module-${e.name}`
+              ::view-transition-new
+                animation=(still or not userNavigated ? "none" : "module-enter 260ms cubic-bezier(0.2, 0, 0, 1) both")
+              ::view-transition-old
+                animation=(still or dismissedVisitId == `${e.id}` ? "none" : "module-exit 200ms cubic-bezier(0.2, 0, 0, 1) both")
+              ModuleSheet(
+                route=e.name,
+                visitId=`${e.id}`,
+                viewportHeight=viewport.height,
+                still=still,
+                statusNotice=statusNotice,
+                onDismiss=dismissToHub,
+                onGestureDismiss=dismissFromGesture,
+                onNotify=notifyAction
+              )
