@@ -51,8 +51,8 @@ In [`features/shell/ui.contract`](../../features/shell/ui.contract), narrow view
 
 ## 4. Verification
 
-Verified locally with:
+Verified locally and on device:
 - `bun run types:gen` (updated [`app.contract.d.ts`](../../app.contract.d.ts))
 - `bun run check:fast` — 7/7 unit tests in [`tests/core.test.ts`](../../tests/core.test.ts), 0 errors / 0 warnings in `contract build app.contract --json`, `contract types --check`, and `forma check .`
-- `bun run check:linux` — 6/6 Contract tests in [`tests/shell.test.contract`](../../tests/shell.test.contract) covering desktop sidebar persistence, mobile launch directly into `bandeja` modal over Hub, `back` and button dismissal to Hub, opening modules/lists from Hub, and long-tap `contextmenu` on the module FAB.
-- Pending physical device verification (P3): `bun exact.mjs verify android` (light/dark, `fontScale >= 1.3`, `tree --ax`) and USB install.
+- `bun run check:linux` — 9/9 Linux Contract tests in [`tests/shell.test.contract`](../../tests/shell.test.contract) covering desktop sidebar persistence, mobile launch directly into `bandeja` (`fullscreen` + `ModuleSheet`) over Hub, `back` and button dismissal to Hub, opening modules/lists from Hub, long-tap `contextmenu` on the module FAB, velocity-preserving downward `pan` dismiss + `ui_state` persistence across `reload`, short/slow `pan` snap-back, and `prefers-reduced-motion` immediate dismiss.
+- `bun exact.mjs verify android` — 3/3 `on android` Contract tests passed on physical USB device (`2201116TG` / `com.rigor.app`), real-time `reload` persistence verified, and light/dark Hub and module screenshots inspected.

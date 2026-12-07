@@ -52,16 +52,14 @@ The user wants to adopt **Memorigi Mobile's minimalist, gesture-driven navigatio
      - **Pulling down** (or Android system Back) dismisses the module and reveals the Hub underneath.
      - Inside a module: centered header (icon, lowercase title + static `_`, subtle pending count, `...` menu), minimal empty state (`[ ]`), and a single centered bottom **`+` FAB (`2px`)** to create a task.
      - Support **long-tap** (`contextmenu`) for secondary actions (e.g., creating a heading or opening item options).
-4. **Exact Implementation Primitives (verified in `.exact/checkout/docs/contract-for-agents.md`):**
-   - Use `navigationPresentation="modal"` + `navigationDetent="large"` + `navigationFullSizeContent="true"` on the active module route so Android renders a native **Material Bottom Sheet** extending behind the status bar with native slide-up, pull-down-to-dismiss, and Android 14+ predictive Back.
-   - Configure `navigationGrabber="hidden"` (or `"visible"` if a subtle handle is preferred).
+4. **Exact Implementation Primitives (implemented in `features/shell/ui.contract`):**
+   - Initially prototyped with `navigationPresentation="modal"`, then refined to `navigationPresentation="fullscreen"` + `navigationBar="none"` + `background-color="transparent"` + `ModuleSheet` (`pan`, `panrelease`, `-exact-spring`, `-exact-translate-velocity`, and `::view-transition-new`/`::view-transition-old`) so downward flings preserve finger momentum without mid-screen deceleration pauses.
    - Use `image "symbol:..."` with `aria-label="..."` on all icon-only buttons so `verify android` (`tree --ax`) passes.
-   - If custom gesture physics beyond the native modal sheet are needed later, Exact also supports `pan`, `pointerdown`/`pointermove`/`pointerup`, `scrolldragstart`, and `refresh`.
 
 #### Deliverables for P2
-- [x] Update `DESIGN.md` (`Layout & Spacing`, `Exact Platform Mapping`, and Android mobile spec) to replace the 4-tab bottom `tablist` with the Hub + full-screen pull-down modal pattern (preserving `0px`/`2px` shapes).
+- [x] Update `DESIGN.md` (`Layout & Spacing`, `Exact Platform Mapping`, and Android mobile spec) to replace the 4-tab bottom `tablist` with the Hub + full-screen pull-down pattern (preserving `0px`/`2px` shapes and borderless tonal surfaces with bordered Hub module buttons).
 - [ ] Optionally update `design/turquesa-terminal.html` mobile preview to reflect the new Hub + module layout.
-- [x] Refactor `features/shell/ui.contract`, `core/domain/routes.ts`, `app.contract`, and `tests/shell.test.contract` to implement the mobile Hub + modal module shell while preserving the Linux sidebar.
+- [x] Refactor `features/shell/ui.contract`, `core/domain/routes.ts`, `app.contract`, and `tests/shell.test.contract` to implement the mobile Hub + `ModuleSheet` shell while preserving the Linux sidebar.
 - [x] Regenerate `app.contract.d.ts` (`bun run types:gen`) and pass `bun run check:fast` + `bun run check:linux`.
 - [x] Document the updated shell architecture in `docs/designs/` and link it in `docs/designs/SITEMAP.md`.
 
@@ -69,10 +67,10 @@ The user wants to adopt **Memorigi Mobile's minimalist, gesture-driven navigatio
 
 ### P3 — Pending Device & CI Verifications
 - [x] **Install & test APK on physical Android device (MIUI/HyperOS `2201116TG` / `LF6DTOFYCYBQXSAI`):**
-  - Updated release APK compiled and installed (`target/android/app/outputs/apk/release/app-release.apk`).
-  - Confirmed app launches cleanly into `bandeja` modal over Hub, dismisses to Hub via Back, navigates modules/lists, and persists `ui_state.active_route` across cold relaunch (`bun exact.mjs test android tests/shell.test.contract`: 3/3 passed).
+  - Updated release APK compiled and installed (`target/android/app/outputs/apk/release/app-release.apk`, `com.rigor.app`).
+  - Confirmed app launches cleanly into `bandeja` over Hub, dismisses to Hub via pull-down or Back, navigates modules/lists, and persists `ui_state.active_route` across cold relaunch (`bun exact.mjs test android tests/shell.test.contract`: 3/3 passed).
 - [x] **Run Exact Android verification:**
-  - `bun exact.mjs verify android` passed cleanly (`verify: clean in 33.9 s`, 3/3 `on android` tests passed, real-time relaunch verified, light/dark + Hub + `listas` + `próximo` screenshots inspected in `.exact/verify/`).
+  - `bun exact.mjs verify android` passed cleanly (3/3 `on android` tests passed, real-time relaunch verified, light/dark + Hub + `listas` + `próximo` screenshots inspected in `.exact/verify/`).
   - Note: `font_scale >= 1.3` could not be toggled from `adb shell` (`SecurityException: WRITE_SETTINGS` on MIUI/HyperOS) — verify manually in Android Display → Font size if needed, and restart live-reload dev loop anytime via `bun run dev:android`.
 - [ ] **Verify GitHub Actions CI:**
-  - Push `main` to `origin/main` and confirm `.github/workflows/ci.yml` passes (`fast` and `linux` jobs).
+  - Push latest `main` commits to `origin/main` and confirm `.github/workflows/ci.yml` passes (`fast` job with `~/.cache/rigor/exact`).

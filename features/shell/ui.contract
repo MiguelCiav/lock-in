@@ -72,11 +72,14 @@ component ModuleSheet
       dragging = false
       let threshold = viewportHeight > 0 ? viewportHeight * 0.25 : 200
       if vy > 320 or dragY > threshold
-        let flingVy = vy > 1100 ? vy : 1100
         dismissing = true
-        released = true
-        releaseVelocity = `0 ${round(flingVy)}`
-        dragY = viewportHeight > 0 ? viewportHeight : 900
+        if still
+          onGestureDismiss(visitId)
+        else
+          let flingVy = vy > 1100 ? vy : 1100
+          released = true
+          releaseVelocity = `0 ${round(flingVy)}`
+          dragY = viewportHeight > 0 ? viewportHeight : 900
       else
         released = true
         releaseVelocity = `0 ${round(vy)}`
@@ -85,7 +88,7 @@ component ModuleSheet
   action completeGestureDismiss
     onGestureDismiss(visitId)
 
-  task dismissTimer when dismissing key=visitId
+  task dismissTimer when (dismissing and not still) key=visitId
     after(220, completeGestureDismiss)
 
   view

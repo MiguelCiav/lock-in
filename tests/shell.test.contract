@@ -87,6 +87,33 @@ test "dismisses module to hub via downward pan gesture" on linux
   clock settle
   expect tree has "mobile-hub"
   expect tree missing "mobile-module-inbox"
+  reload
+  clock data
+  clock settle
+  expect tree has "mobile-hub"
+  expect tree missing "mobile-module-inbox"
+
+test "keeps module open on short slow downward pan gesture" on linux
+  size 390x844
+  clock data
+  clock settle
+  expect tree has "mobile-module-inbox"
+  tap "mobile-module-inbox" drag 0 40 over 200
+  clock +200
+  clock settle
+  expect tree has "mobile-module-inbox"
+  expect text "view-title" == "bandeja"
+
+test "dismisses module immediately on pan when reduced motion is enabled" on linux
+  size 390x844
+  prefer prefers-reduced-motion reduce
+  clock data
+  clock settle
+  expect tree has "mobile-module-inbox"
+  tap "mobile-module-inbox" drag 0 260 over 80
+  clock data
+  expect tree has "mobile-hub"
+  expect tree missing "mobile-module-inbox"
 
 test "android launches into bandeja modal over hub and dismisses via back" on android
   clock data

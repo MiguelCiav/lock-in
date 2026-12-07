@@ -295,8 +295,8 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     rounded: "{rounded.sm}"
-    width: 52px
-    height: 52px
+    width: 56px
+    height: 56px
   task-checkbox:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.checkbox-border}"
