@@ -6,7 +6,7 @@ Central index for **Rigor** design documents under [`docs/designs/`](./). Regist
 
 | Document | Date | Author | Status | Components / Scope | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [exact-scaffolding.md](./exact-scaffolding.md) | 2026-12-04 | Miguel Ciavato | Approved | `exact.mjs`, `app.json`, `app.forma`, `app.contract`, `app.ts`, `core/db`, `core/domain`, `features/shell`, `tools/`, `.github/workflows/ci.yml` | Local-first scaffolding for Rigor on Expo Exact targeting Linux and Android, sync-ready SQLite persistence, Turquesa Terminal design system, and fast CI checks. |
+| [exact-scaffolding.md](./exact-scaffolding.md) | 2026-12-04 | Miguel Ciavato | Implemented | `exact.mjs`, `app.json`, `app.forma`, `app.contract`, `app.ts`, `core/db`, `core/domain`, `features/shell`, `tests/`, `tools/`, `.github/workflows/ci.yml` | Local-first scaffolding for Rigor on Expo Exact targeting Linux and Android, sync-ready SQLite persistence, Turquesa Terminal design system, and fast CI checks. |
 | [mobile-hub-navigation.md](./mobile-hub-navigation.md) | 2026-12-05 | Miguel Ciavato | Implemented | `app.contract`, `core/domain/routes.ts`, `features/shell/`, `DESIGN.md`, `tests/shell.test.contract` | Gesture-driven Android Hub + full-screen pull-down modal sheet navigation replacing the mobile bottom tablist while preserving Turquesa Terminal sharp geometry and the Linux desktop sidebar. |
 
 ## Convention for Future Documents

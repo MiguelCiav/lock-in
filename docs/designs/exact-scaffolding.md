@@ -1,7 +1,7 @@
 # Rigor — Exact Scaffolding (Local-First, Linux & Android)
 
 *   **Author:** Miguel Ciavato
-*   **Status:** Approved
+*   **Status:** Implemented
 *   **Date:** 2026-12-04
 
 --------------------------------------------------------------------------------
@@ -20,7 +20,7 @@ Starting feature implementation directly without solving the scaffolding first i
 
 1. **Directory collision:** The root `features/` folder was occupied by `.md` specifications, whereas Exact's `feature-sources` pattern organizes code modules under `features/<module>/`.
 2. **Pre-1.0 framework instability:** `expo/exact` is consumed via a local checkout linked at `.exact/checkout`, not a standard npm package. Without pinning an exact commit SHA and verifying system prerequisites (Bun, Android SDK/NDK, Rust targets, Linux libraries), local and CI builds diverge or break on upstream `main` changes.
-3. **Coupling between views and persistence:** In Rigor, the same domain entities appear across multiple views (`bandeja`, `hoy`, `próximo`, `registro`, `listas`), and navigation chrome differs between Linux (a sidebar with 4 root destinations) and Android (a bottom tab bar with `registro` nested inside `listas`). Without a single SQLite core and canonical routes decoupled from platform chrome, each feature duplicates connections, migrations, and routing logic.
+3. **Coupling between views and persistence:** In Rigor, the same domain entities appear across multiple views (`bandeja`, `hoy`, `próximo`, `registro`, `listas`), and navigation chrome differs between Linux (a fixed sidebar with root destinations and `LISTAS`) and Android (a gesture-driven Hub + full-screen `ModuleSheet` architecture launching into `bandeja`; see [`mobile-hub-navigation.md`](./mobile-hub-navigation.md)). Without a single SQLite core and canonical routes decoupled from platform chrome, each feature duplicates connections, migrations, and routing logic.
 4. **Early debt against future sync:** Although user accounts and cloud sync are out of scope in this stage, choosing non-transactional storage (JSON files) or a schema without client-generated stable IDs and tombstones would force a full data-layer rewrite when sync is added.
 
 The solution builds a minimal, executable, and verified baseline: relocate specs to `docs/features/`, pin `expo/exact` in `.exact-version` with setup and `doctor` scripts, centralize SQLite in `core/db`, build an empty navigation shell styled with `app.forma` + `JetBrains Mono`, verify device persistence via `ui_state`, and gate changes with fast GitHub Actions checks.
@@ -64,7 +64,7 @@ The solution builds a minimal, executable, and verified baseline: relocate specs
 ### CUJ 3: Android USB build, live-reload, and SQLite persistence
 
 *   **Given**: A physical Android phone connected over USB with USB debugging enabled and visible in `adb devices`.
-*   **When**: The developer builds and installs the APK, starts the `adb reverse` tunnel with the local reload server, switches to a different view (e.g. `próximo`) on the bottom tab bar, force-closes the app, and reopens it.
+*   **When**: The developer builds and installs the APK, starts the `adb reverse` tunnel with the local reload server, dismisses the initial `bandeja` module to the Hub, opens a different view (e.g. `próximo`) from the Hub smart-view bar, force-closes the app, and reopens it.
 *   **Then**: The app renders with **JetBrains Mono** and the **Turquesa Terminal** theme (Material 3 aligned with `AccentColor`), reopens directly on the last route persisted in the device's `ui_state` SQLite table, and reloads edits to `.contract` without rebuilding the APK.
 
 ### CUJ 4: Fast CI gate on contract or theme changes
@@ -103,13 +103,13 @@ rigor/
 │   │       └── 001_init.ts       # Real `ui_state` table + migration log table
 │   └── domain/
 │       ├── id.ts                 # createUuidV7 and isValidUuidV7 (RFC 9562, deterministic)
-│       └── routes.ts             # Canonical destinations: inbox | today | upcoming | logbook | lists
+│       └── routes.ts             # Canonical destinations: hub | inbox | today | upcoming | lists | logbook
 ├── features/
 │   └── shell/                    # First structural module (Linux/Android chrome + ui_state)
-│       ├── ui.contract           # Linux chrome (>=720px or initial width 0) and Android (<720px)
+│       ├── ui.contract           # Linux sidebar (>=720px or width 0) and Android Hub + ModuleSheet (<720px)
 │       └── data.ts               # Pick<Sources, 'loadUiState' | 'saveActiveRoute'> + shellGrants
 ├── tests/
-│   ├── shell.test.contract       # E2E Contract tests for navigation and `ui_state` persistence
+│   ├── shell.test.contract       # E2E Contract tests (9 Linux + 3 Android) for navigation & ui_state
 │   └── core.test.ts              # Unit tests (`bun test`) for core/domain and core/db
 ├── tools/                        # Ignored by Exact build staleness checks
 │   ├── setup-exact.sh            # Checks Bun, clones expo/exact at SHA, builds CLI, Cargo/Hermes, symlink
@@ -153,17 +153,18 @@ Each future feature lives in `features/<name>/` with its own `ui.contract` and `
 
 ### 3. Platform-Decoupled Navigation (Linux & Android)
 
-[`app.contract`](../../app.contract) declares the 5 real routes in `routes nav` (avoiding `if page == ...` switching to prevent `lower-screen-by-state`) and passes `currentRoute`, `userNavigated`, and `onNavigate` to [`features/shell/ui.contract`](../../features/shell/ui.contract), which renders the platform-appropriate chrome:
+[`app.contract`](../../app.contract) declares `routes nav` with `hub "/"` as root and the 5 module child routes (`inbox`, `today`, `upcoming`, `lists`, `logbook`), avoiding `if page == ...` switching to prevent `lower-screen-by-state`. `App` passes `nav`, `userNavigated`, `onOpenRoute`, `onBootRoute`, `onDismissModule`, and `onFollow` to [`features/shell/ui.contract`](../../features/shell/ui.contract), which renders the platform-appropriate chrome (detailed further in [`mobile-hub-navigation.md`](./mobile-hub-navigation.md)):
 
-| Canonical Route | `app.contract` Path | Linux (`>= 720px` or `width == 0`, `14.75rem` / `236px` sidebar) | Android (`< 720px`, bottom `tablist`) |
+| Canonical Route | `app.contract` Path | Linux (`>= 720px` or `width == 0`, `14.75rem` / `236px` sidebar) | Android (`< 720px`, Hub + full-screen `ModuleSheet`) |
 | :--- | :--- | :--- | :--- |
-| `inbox` | `/inbox` | Root item `bandeja` | Tab 1 `bandeja` |
-| `today` | `/` | Root item `hoy` (initial default) | Tab 2 `hoy` (initial default) |
-| `upcoming` | `/upcoming` | Root item `próximo` | Tab 3 `próximo` |
-| `lists` | `/lists` | Groups & lists section in sidebar | Tab 4 `listas` (hub for groups, lists, and `registro` link) |
-| `logbook` | `/logbook` | Root item `registro` | Sub-route accessible from inside `listas` |
+| `hub` | `/` | Not rendered directly; falls back to `hoy` | Base Hub (`mobile-hub`) with Search/Settings, 4 smart-view buttons, `LISTAS` grid, and `+` FAB |
+| `inbox` | `/inbox` | Root item `bandeja` | Full-screen `ModuleSheet` (`DEFAULT_MOBILE_ROUTE`, opened over `hub` on fresh launch) |
+| `today` | `/today` | Root item `hoy` (`DEFAULT_ROUTE`) | Full-screen `ModuleSheet` opened from Hub smart-view button `hoy` |
+| `upcoming` | `/upcoming` | Root item `próximo` | Full-screen `ModuleSheet` opened from Hub smart-view button `próximo` |
+| `lists` | `/lists` | `LISTAS` section (`listas`) in sidebar | Full-screen `ModuleSheet` opened from Hub list tile (`hub-list-personal`) |
+| `logbook` | `/logbook` | Root item `registro` | Full-screen `ModuleSheet` opened from Hub smart-view button `registro` |
 
-Future detail routes will use `navigationSplit="split"` on wide Linux windows and stacked navigation on Android.
+Future detail routes will use `navigationSplit="split"` on wide Linux windows and stacked navigation on Android; mobile module sheets use `navigationPresentation="fullscreen"` with `navigationBar="none"` and downward pull-to-dismiss gestures.
 
 ### 4. SQLite Core (`core/db`) and Sync-Ready Invariants
 
@@ -207,7 +208,7 @@ Every business table added by future features (`groups`, `lists`, `headings`, `t
 - `AccentColor = light-dark(#006B66, #007872)` (Android Material 3 seed; ≥ 5.34:1 contrast against `#FFFFFF`).
 - `brand.fill`, `ink.on-brand`, `accent.text`, `surface.page`, `surface.card`, `surface.bar`, `surface.sidebar`, `line.hairline`, `border.checkbox`, `text.primary`, `text.muted`, `status.overdue`, `status.warn`.
 - `family.mono = "JetBrains Mono", monospace` declared in [`app.contract`](../../app.contract#L1-L3) using [`assets/fonts/JetBrainsMono-Regular.ttf`](../../assets/fonts/JetBrainsMono-Regular.ttf) (`400`) and [`assets/fonts/JetBrainsMono-Bold.ttf`](../../assets/fonts/JetBrainsMono-Bold.ttf) (`700`).
-- In [`app.contract`](../../app.contract#L34-L36), the root `main` container sets `accent-color="AccentColor"` so painted Linux host controls adopt the brand accent.
+- In [`features/shell/ui.contract`](../../features/shell/ui.contract#L217-L219), the root `main` container sets `navigationKey="${top(nav).id}"`, `navigate=onFollow`, `accent-color="AccentColor"`, `background-color="surface.page"`, `color="text.primary"`, and `font-family="family.mono"` so painted Linux host controls adopt the brand accent.
 
 ### 6. Local Environment, Android USB, and CI/CD Workflow
 
@@ -412,7 +413,7 @@ Implementation is divided into **4 incremental phases**, each ending with a veri
 ##### 13. [`core/domain/routes.ts`](../../core/domain/routes.ts) (Create)
 
 *   **Type / Scope**: Shared TypeScript domain module.
-*   **Proposed Changes**: Define `type AppRoute = 'inbox' | 'today' | 'upcoming' | 'lists' | 'logbook'`, `const DEFAULT_ROUTE: AppRoute = 'today'`, and `parseAppRoute(raw: string): AppRoute` (normalizes via `trim().toLowerCase()` and returns `DEFAULT_ROUTE` for any unrecognized value).
+*   **Proposed Changes**: Define `type AppRoute = 'hub' | 'inbox' | 'today' | 'upcoming' | 'lists' | 'logbook'`, `VALID_ROUTES` (including `'hub'`), `const DEFAULT_ROUTE: AppRoute = 'today'` (Desktop Linux), `const DEFAULT_MOBILE_ROUTE: AppRoute = 'inbox'` (Android mobile), and `parseAppRoute(raw: string): AppRoute` (normalizes via `trim().toLowerCase()` and returns `DEFAULT_ROUTE` for any unrecognized value).
 
 ##### 14. [`core/domain/id.ts`](../../core/domain/id.ts) (Create)
 
@@ -437,17 +438,17 @@ Implementation is divided into **4 incremental phases**, each ending with a veri
 ##### 18. [`features/shell/ui.contract`](../../features/shell/ui.contract) (Create)
 
 *   **Type / Scope**: Empty shell Contract view (Linux/Android chrome and persisted state).
-*   **Proposed Changes**: Declare `shape UiState { activeRoute: string }`, `shape SaveReply { ok: bool }`, `shape Clock`, `shape Viewport`, resources `uiState = loadUiState()`, `clock = exactTime()`, and `viewport = exactViewport()`, mutation `routeSaved = saveActiveRoute(route, nowMs)` refreshing `uiState`, and component `Shell` (`props`: `currentRoute`, `userNavigated`, `onNavigate`). When `viewport.width == 0 or viewport.width >= 720` (Linux desktop), renders the `14.75rem` sidebar with the 4 root destinations and `LISTAS` section; below `720px` (Android), renders the 4-tab bottom `tablist` (`bandeja`, `hoy`, `próximo`, `listas`, height `78`) with a `registro` link inside `listas`. On initial load, reads `uiState.activeRoute` without triggering `saveActiveRoute`; writes occur only on explicit `selectRoute(route)` actions (passing `clock.epochAtZero + performanceNow()`). Each screen renders a lowercase heading with static `_` cursor (`aria-hidden=true`), `[ ]` empty state, and fixed `testId`s (`sidebar`, `bottom-tabs`, `nav-inbox`, `nav-today`, `nav-upcoming`, `nav-lists`, `nav-logbook`, `view-title`, `empty-state`).
+*   **Proposed Changes**: Declare `shape UiState { activeRoute: string, hasSaved: bool }`, `shape SaveReply { ok: bool }`, `shape Clock`, `shape Viewport` (including `prefersReducedMotion: bool`), `keyframes module-enter` / `module-exit`, resources `uiState = loadUiState()`, `clock = exactTime()`, and `viewport = exactViewport()`, mutation `routeSaved = saveActiveRoute(route, nowMs)` refreshing `uiState`, `component ModuleSheet`, and `component Shell` (`props`: `nav`, `userNavigated`, `onOpenRoute`, `onBootRoute`, `onDismissModule`, `onFollow`). `Shell` owns the root `main` element (`navigationKey`, `navigate=onFollow`, `accent-color="AccentColor"`, `background-color="surface.page"`, `color="text.primary"`, `font-family="family.mono"`). When `viewport.width == 0 or viewport.width >= 720` (Linux desktop), renders the `14.75rem` sidebar with the 4 root destinations and `LISTAS` section (`sidebar`, `nav-inbox`, `nav-today`, `nav-upcoming`, `nav-lists`, `nav-logbook`, `view-title`, `empty-state`). Below `720px` (Android), `task bootMobile when (not isWide and current(uiState)) key="mobile-boot"` launches fresh sessions (`hasSaved == false`) into `inbox` (`bandeja`) over `hub` (or restores saved routes when `hasSaved == true`), and `for e in stack(nav) key=e.id` renders: (a) the Hub (`mobile-hub`, `hub-search`, `hub-title`, `hub-settings`, `hub-smart-views`, `hub-nav-inbox`, `hub-nav-today`, `hub-nav-upcoming`, `hub-nav-logbook`, `hub-lists-grid`, `hub-list-personal`, `hub-list-menu`, `hub-list-menu-open`, `hub-status`, `hub-fab-add`); and (b) full-screen `ModuleSheet` entries (`navigationPresentation="fullscreen"`, `navigationBar="none"`, `-exact-safe-area="none"`, `background-color="transparent"`, `::view-transition-new`/`::view-transition-old`, downward `pan`/`panrelease` drag-to-dismiss with `-exact-translate-velocity`, `-exact-spring`, `dismissTimer`, `contextPopover` menus on `module-menu-btn` and `module-fab-add`, and `testId`s `mobile-module-${e.name}`, `module-dismiss`, `view-title`, `module-count`, `module-menu-btn`, `module-menu-hub`, `empty-state`, `module-status`, `module-fab-add`, `fab-menu-task`, `fab-menu-heading`). See [`mobile-hub-navigation.md`](./mobile-hub-navigation.md). Initial reads of `uiState` do not write; writes occur only on explicit `selectRoute(route)`, `dismissToHub`, and `dismissFromGesture` actions (passing `clock.epochAtZero + performanceNow()`).
 
 ##### 19. [`features/shell/data.ts`](../../features/shell/data.ts) (Create)
 
 *   **Type / Scope**: Shell `feature-sources` data module.
-*   **Proposed Changes**: Export `shellGrants = DB_GRANT` (`string`) and `shellSources: Pick<Sources, 'loadUiState' | 'saveActiveRoute'>`. `loadUiState` opens the DB with `openAppDb(storage, 0)` and queries `ui_state WHERE key = 'active_route'`, sanitizing with `parseAppRoute` (catching `error.code === 'bake'` during Exact's compile-time bake to return `{ activeRoute: DEFAULT_ROUTE }`). `saveActiveRoute([route, nowMs])` opens the DB with `openAppDb(storage, ts)`, validates with `parseAppRoute(route)`, and upserts into `ui_state` (`INSERT ... ON CONFLICT(key) DO UPDATE`).
+*   **Proposed Changes**: Export `shellGrants = DB_GRANT` (`string`) and `shellSources: Pick<Sources, 'loadUiState' | 'saveActiveRoute'>`. `loadUiState` opens the DB with `openAppDb(storage, 0)` and queries `ui_state WHERE key = 'active_route'`, computing `hasSaved` (`typeof raw === 'string' && raw.trim().length > 0`) and sanitizing with `parseAppRoute` to return `{ activeRoute, hasSaved }` (catching `error.code === 'bake'` during Exact's compile-time bake to return `{ activeRoute: DEFAULT_ROUTE, hasSaved: false }`). `saveActiveRoute([route, nowMs])` opens the DB with `openAppDb(storage, ts)`, validates with `parseAppRoute(route)`, and upserts into `ui_state` (`INSERT ... ON CONFLICT(key) DO UPDATE`).
 
 ##### 20. [`app.contract`](../../app.contract) (Create)
 
 *   **Type / Scope**: Root Contract entry point.
-*   **Proposed Changes**: Declare `font "JetBrains Mono"` (`400` and `700`), import `Shell` from [`./features/shell/ui.contract`](../../features/shell/ui.contract), declare the 5 routes in `routes nav` (`today "/"`, `inbox "/inbox"`, `upcoming "/upcoming"`, `lists "/lists"`, `logbook "/logbook"`), define `component App` (managing `userNavigated`, `replace(nav, routePath(route))`, and `go(nav, url)`), and mount `Shell(...)` inside `main` with `accent-color="AccentColor"`, `background-color="surface.page"`, `color="text.primary"`, and `font-family="family.mono"`.
+*   **Proposed Changes**: Declare `font "JetBrains Mono"` (`400` and `700`), import `Shell` from [`./features/shell/ui.contract`](../../features/shell/ui.contract), declare `routes nav` with `hub "/"` as root and 5 child routes (`inbox "/inbox"`, `today "/today"`, `upcoming "/upcoming"`, `lists "/lists"`, `logbook "/logbook"`), define `component App` (managing `userNavigated` and actions `openRoute`, `bootRoute`, `dismissModule` via `back(nav)`, and `follow` via `go(nav, url)`), and mount `Shell(nav, userNavigated, onOpenRoute, onBootRoute, onDismissModule, onFollow)`. (The root `main` element and its theme attributes live in [`features/shell/ui.contract`](../../features/shell/ui.contract#L217-L219).)
 
 ##### 21. [`app.contract.d.ts`](../../app.contract.d.ts) (Create — generated)
 
@@ -462,12 +463,12 @@ Implementation is divided into **4 incremental phases**, each ending with a veri
 ##### 23. [`tests/core.test.ts`](../../tests/core.test.ts) (Create)
 
 *   **Type / Scope**: Unit tests (`bun test`) for the shared core.
-*   **Proposed Changes**: Verify `parseAppRoute` (valid inputs and invalid fallback to `'today'`), `createUuidV7` and `isValidUuidV7` (determinism, chronological ordering, RFC 9562 format, and `RangeError` on `entropyBytes.length < 10` or invalid `timestampMs`), and idempotency of `runMigrations` when invoked twice consecutively against in-memory SQLite (`bun:sqlite`).
+*   **Proposed Changes**: Verify `parseAppRoute` (valid inputs including `'hub'` and whitespace/case normalization, plus invalid fallback to `DEFAULT_ROUTE` `'today'`), `DEFAULT_MOBILE_ROUTE === 'inbox'`, `createUuidV7` and `isValidUuidV7` (determinism, chronological ordering, RFC 9562 format, and `RangeError` on `entropyBytes.length < 10` or invalid `timestampMs`), and idempotency of `runMigrations` when invoked twice consecutively against in-memory SQLite (`bun:sqlite`).
 
 ##### 24. [`tests/shell.test.contract`](../../tests/shell.test.contract) (Create)
 
 *   **Type / Scope**: Contract E2E test suite for shell navigation and SQLite persistence.
-*   **Proposed Changes**: Cover: (a) default startup on `hoy` (`view-title`, `empty-state`, `sidebar`); (b) switching to `próximo` (`nav-upcoming`), `clock data`, and `reload`, asserting persistence in `ui_state`; (c) navigating all routes on desktop width (`1024x700`); and (d) rendering `bottom-tabs` on narrow width (`390x844`) and reaching `registro` from `listas`.
+*   **Proposed Changes**: Cover 12 tests (9 Linux + 3 `on android`): (a) desktop (`1024x700`) default startup on `hoy`, `ui_state` persistence across `reload`, and sidebar navigation across all routes; (b) narrow (`390x844`) startup directly into `bandeja` (`mobile-module-inbox`) over Hub with `bottom-tabs` missing, dismissal via `back` and `module-dismiss` to `mobile-hub`, Hub navigation to `upcoming` and `lists`, long-tap `contextmenu` on `module-fab-add`, downward `pan` gesture dismissal + `reload` persistence (`on linux`), short/slow `pan` snap-back (`on linux`), and immediate `pan` dismissal under `prefers-reduced-motion` (`on linux`); and (c) 3 `on android` tests verifying `bandeja` launch over Hub and `back` dismissal, cold `reload` route persistence, and `lists` + `module-fab-add` `contextmenu`.
 
 *   **Phase 3 Checkpoint:** `bun run check:fast` and `bun run check:linux` exit `0`.
 
@@ -503,7 +504,7 @@ Implementation is divided into **4 incremental phases**, each ending with a veri
 *   **Linux Build & Automated Tests:** Run `bun run check:linux` (`bun exact.mjs linux` + `bun exact.mjs test linux tests/shell.test.contract`) and confirm exit `0`. Capture `.exact/linux-shell.png` via `bun exact.mjs agent linux "screenshot .exact/linux-shell.png"` and visually verify [`app.forma`](../../app.forma) colors (Turquesa Terminal) and `JetBrains Mono`.
 *   **Android Physical Device (USB) E2E Smoke Test & Verification:**
     *   Build and install the APK onto the USB-connected phone and start live-reload via [`./tools/android-live.sh`](../../tools/android-live.sh) (`adb reverse`).
-    *   Switch to `próximo` in the bottom tab bar, force-stop the app on the phone, reopen it, and confirm it launches directly on `próximo` (verifying persistence in the device's `ui_state` SQLite table).
+    *   Dismiss `bandeja` to the Hub, open `próximo` from the Hub smart-view bar, force-stop the app on the phone, reopen it, and confirm it launches directly on `próximo` (verifying persistence in the device's `ui_state` SQLite table).
     *   Edit copy in [`features/shell/ui.contract`](../../features/shell/ui.contract) and verify live reload on the phone without rebuilding the APK.
     *   Run `bun exact.mjs verify android` (light/dark, `fontScale >= 1.3`, `tree --ax`) against the connected device and confirm zero blocking findings.
 *   **CI Workflow Verification:** Push to GitHub or open a PR and confirm in GitHub Actions ([`ci.yml`](../../.github/workflows/ci.yml)) that the first run builds and caches `~/.cache/rigor/exact` by [`.exact-version`](../../.exact-version), and a consecutive re-run completes `bun run check:fast` in under 60 seconds from cache.
