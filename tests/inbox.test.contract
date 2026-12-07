@@ -1,0 +1,326 @@
+seed 7
+epoch "2026-12-07T12:00:00Z"
+
+test "batch captures tasks on desktop bandeja and persists across reload"
+  size 1024x700
+  clock data
+  tap "nav-inbox"
+  clock data
+  expect text "view-title" == "bandeja"
+  expect text "inbox-pending-count" == "0 pendientes"
+  expect tree has "empty-state"
+
+  tap "inbox-add-btn"
+  clock settle
+  expect tree has "task-editor"
+  type "task-title-input" "comprar café"
+  type "task-title-input" key "Enter"
+  clock data
+  expect text "task-title-input" == ""
+  expect text "inbox-pending-count" == "1 pendiente"
+
+  type "task-title-input" "revisar PR"
+  type "task-notes-input" "validar migración 002"
+  tap "task-save-btn"
+  clock data
+  expect text "task-title-input" == ""
+  expect text "task-notes-input" == ""
+  expect text "inbox-pending-count" == "2 pendientes"
+
+  tap "task-cancel-btn"
+  clock settle
+  expect tree missing "empty-state"
+  expect tree has "inbox-list"
+  expect text "inbox-list" == "comprar caférevisar PRvalidar migración 002"
+
+  reload
+  clock data
+  expect text "view-title" == "bandeja"
+  expect text "inbox-pending-count" == "2 pendientes"
+  expect text "inbox-list" == "comprar caférevisar PRvalidar migración 002"
+
+test "edits task title and notes and closes editor on save"
+  size 1024x700
+  clock data
+  tap "nav-inbox"
+  clock data
+  tap "inbox-add-btn"
+  clock settle
+  type "task-title-input" "borrador"
+  tap "task-save-btn"
+  clock data
+  tap "task-cancel-btn"
+  clock settle
+
+  tap "borrador"
+  clock settle
+  expect tree has "task-editor"
+  expect text "task-title-input" == "borrador"
+  type "task-title-input" "plan final"
+  type "task-notes-input" "revisar contrastes"
+  tap "task-save-btn"
+  clock data
+  clock settle
+  expect text "inbox-list" == "plan finalrevisar contrastes"
+
+  reload
+  clock data
+  expect text "inbox-list" == "plan finalrevisar contrastes"
+
+test "completes, undoes, and toggles logged items to reopen"
+  size 1024x700
+  clock data
+  tap "nav-inbox"
+  clock data
+  tap "inbox-add-btn"
+  clock settle
+  type "task-title-input" "comprar café"
+  tap "task-save-btn"
+  clock data
+  type "task-title-input" "revisar PR"
+  tap "task-save-btn"
+  clock data
+  tap "task-cancel-btn"
+  clock settle
+
+  tap "completar comprar café"
+  clock data
+  expect text "inbox-pending-count" == "1 pendiente"
+  expect text "inbox-list" == "revisar PR"
+  expect tree has "undo-snackbar"
+  expect text "undo-message" == "tarea completada"
+
+  tap "undo-btn"
+  clock data
+  expect text "inbox-pending-count" == "2 pendientes"
+  expect text "inbox-list" == "comprar caférevisar PR"
+  expect tree missing "undo-snackbar"
+
+  tap "completar comprar café"
+  clock data
+  expect text "inbox-pending-count" == "1 pendiente"
+  clock +4500
+  expect tree missing "undo-snackbar"
+
+  tap "inbox-menu-btn"
+  clock settle
+  tap "inbox-toggle-logged"
+  clock data
+  expect text "inbox-list" == "revisar PRcomprar café"
+  expect text "inbox-pending-count" == "1 pendiente"
+
+  tap "reabrir comprar café"
+  clock data
+  expect text "inbox-pending-count" == "2 pendientes"
+  tap "inbox-menu-btn"
+  clock settle
+  tap "inbox-toggle-logged"
+  clock data
+  expect text "inbox-list" == "revisar PRcomprar café"
+
+test "cancels and soft-deletes via context menu with shared undo and tombstone exclusion"
+  size 1024x700
+  clock data
+  tap "nav-inbox"
+  clock data
+  tap "inbox-add-btn"
+  clock settle
+  type "task-title-input" "tarea A"
+  tap "task-save-btn"
+  clock data
+  type "task-title-input" "tarea B"
+  tap "task-save-btn"
+  clock data
+  tap "task-cancel-btn"
+  clock settle
+
+  tap "tarea A" contextmenu
+  clock settle
+  expect tree has "task-row-menu"
+  expect tree has "task-menu-cancel"
+  tap "task-menu-cancel"
+  clock data
+  expect text "inbox-pending-count" == "1 pendiente"
+  expect text "inbox-list" == "tarea B"
+  expect tree has "undo-snackbar"
+  expect text "undo-message" == "tarea cancelada"
+
+  tap "undo-btn"
+  clock data
+  expect text "inbox-pending-count" == "2 pendientes"
+  expect text "inbox-list" == "tarea Atarea B"
+
+  tap "tarea A" contextmenu
+  clock settle
+  tap "task-menu-cancel"
+  clock data
+  tap "inbox-menu-btn"
+  clock settle
+  tap "inbox-toggle-logged"
+  clock data
+  expect text "inbox-list" == "tarea Btarea A"
+
+  tap "tarea B" contextmenu
+  clock settle
+  tap "task-menu-delete"
+  clock data
+  expect text "inbox-pending-count" == "0 pendientes"
+  expect text "inbox-list" == "tarea A"
+  expect tree has "undo-snackbar"
+  expect text "undo-message" == "tarea eliminada"
+
+  reload
+  clock data
+  expect text "inbox-pending-count" == "0 pendientes"
+  expect tree has "empty-state"
+  tap "inbox-menu-btn"
+  clock settle
+  tap "inbox-toggle-logged"
+  clock data
+  expect text "inbox-list" == "tarea A"
+
+test "reorders pending tasks manually and persists order across reload"
+  size 1024x700
+  clock data
+  tap "nav-inbox"
+  clock data
+  tap "inbox-add-btn"
+  clock settle
+  type "task-title-input" "primera"
+  tap "task-save-btn"
+  clock data
+  type "task-title-input" "segunda"
+  tap "task-save-btn"
+  clock data
+  type "task-title-input" "tercera"
+  tap "task-save-btn"
+  clock data
+  tap "task-cancel-btn"
+  clock settle
+  expect text "inbox-list" == "primerasegundatercera"
+
+  tap "reordenar tercera" drag to "reordenar primera" at 22 4 over 200
+  clock data
+  clock settle
+  expect text "inbox-list" == "terceraprimerasegunda"
+
+  tap "reordenar primera" drag to "reordenar segunda" at 22 40 over 200
+  clock data
+  clock settle
+  expect text "inbox-list" == "tercerasegundaprimera"
+
+  reload
+  clock data
+  expect text "inbox-list" == "tercerasegundaprimera"
+
+test "narrow bandeja creates tasks, completes with undo, and dismisses via header pan" on linux
+  size 390x844
+  clock data
+  clock settle
+  expect tree has "mobile-module-inbox"
+  expect text "module-count" == "0 pendientes"
+
+  tap "module-fab-add"
+  clock settle
+  type "task-title-input" "móvil uno"
+  tap "task-save-btn"
+  clock data
+  tap "task-cancel-btn"
+  clock settle
+  expect text "module-count" == "1 pendiente"
+  expect text "inbox-list" == "móvil uno"
+
+  tap "completar móvil uno"
+  clock data
+  expect text "module-count" == "0 pendientes"
+  expect tree has "undo-snackbar"
+  expect tree has "empty-state"
+  tap "undo-btn"
+  clock data
+  expect text "module-count" == "1 pendiente"
+  expect text "inbox-list" == "móvil uno"
+
+  tap "module-header" drag 0 260 over 80
+  clock +300
+  clock settle
+  expect tree has "mobile-hub"
+  expect tree missing "mobile-module-inbox"
+
+test "validates empty title, preserves draft on mutation failures, and hides cancel on completed tasks"
+  size 1024x700
+  clock data
+  tap "nav-inbox"
+  clock data
+  tap "inbox-add-btn"
+  clock settle
+
+  tap "task-save-btn"
+  expect text "task-editor-error" == "escribe un título"
+
+  fail source createTask
+  type "task-title-input" "fallo temporal"
+  tap "task-save-btn"
+  clock data
+  expect text "task-editor-error" == "no se pudo guardar · reintentar"
+  expect text "task-title-input" == "fallo temporal"
+
+  pass source createTask
+  tap "task-save-btn"
+  clock data
+  expect tree missing "task-editor-error"
+  expect text "task-title-input" == ""
+  expect text "inbox-pending-count" == "1 pendiente"
+
+  tap "task-cancel-btn"
+  clock settle
+  fail source setTaskStatus
+  tap "completar fallo temporal"
+  clock data
+  expect tree has "undo-snackbar"
+  expect text "undo-message" == "no se pudo guardar · reintentar"
+  expect text "inbox-pending-count" == "1 pendiente"
+
+  pass source setTaskStatus
+  tap "completar fallo temporal"
+  clock data
+  expect text "inbox-pending-count" == "0 pendientes"
+  tap "inbox-menu-btn"
+  clock settle
+  tap "inbox-toggle-logged"
+  clock data
+  tap "fallo temporal" contextmenu
+  clock settle
+  expect tree has "task-row-menu"
+  expect tree missing "task-menu-cancel"
+  expect text "task-menu-toggle" == "reabrir"
+
+test "android bandeja captures, completes with undo, and dismisses via header pan" on android
+  clock data
+  clock settle
+  expect tree has "mobile-module-inbox"
+  expect text "module-count" == "0 pendientes"
+
+  tap "module-fab-add"
+  clock settle
+  type "task-title-input" "android uno"
+  tap "task-save-btn"
+  clock data
+  tap "task-cancel-btn"
+  clock settle
+  expect text "module-count" == "1 pendiente"
+  expect text "inbox-list" == "android uno"
+
+  tap "completar android uno"
+  clock data
+  expect text "module-count" == "0 pendientes"
+  expect tree has "undo-snackbar"
+  tap "undo-btn"
+  clock data
+  expect text "module-count" == "1 pendiente"
+  expect text "inbox-list" == "android uno"
+
+  tap "module-header" drag 0 260 over 80
+  clock +300
+  clock settle
+  expect tree has "mobile-hub"
+  expect tree missing "mobile-module-inbox"

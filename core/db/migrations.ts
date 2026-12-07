@@ -1,4 +1,5 @@
 import { migration001Init } from './migrations/001_init.ts';
+import { migration002ListsAndTasks } from './migrations/002_lists_and_tasks.ts';
 
 export interface SqliteQueryResult {
   rows: ReadonlyArray<ReadonlyArray<unknown>>;
@@ -24,7 +25,10 @@ export interface Migration {
   sql: readonly string[];
 }
 
-export const MIGRATIONS: readonly Migration[] = [migration001Init];
+export const MIGRATIONS: readonly Migration[] = [
+  migration001Init,
+  migration002ListsAndTasks,
+];
 
 export async function runMigrations(
   db: SqliteHandle,

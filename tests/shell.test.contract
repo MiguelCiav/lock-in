@@ -58,7 +58,9 @@ test "dismisses module to hub via back and opens modules from hub"
   clock settle
   expect tree has "mobile-module-upcoming"
   expect text "view-title" == "próximo"
-  tap "module-dismiss"
+  tap "module-menu-btn"
+  clock settle
+  tap "module-menu-hub"
   clock data
   clock settle
   expect tree has "mobile-hub"
@@ -72,6 +74,12 @@ test "supports long-tap context menu on module FAB"
   size 390x844
   clock data
   clock settle
+  back
+  clock settle
+  tap "hub-list-personal"
+  clock data
+  clock settle
+  expect tree has "mobile-module-lists"
   tap "module-fab-add" contextmenu
   expect tree has "fab-menu-heading"
   tap "fab-menu-heading"
@@ -82,7 +90,7 @@ test "dismisses module to hub via downward pan gesture" on linux
   clock data
   clock settle
   expect tree has "mobile-module-inbox"
-  tap "mobile-module-inbox" drag 0 260 over 80
+  tap "module-header" drag 0 260 over 80
   clock +300
   clock settle
   expect tree has "mobile-hub"
@@ -98,7 +106,7 @@ test "keeps module open on short slow downward pan gesture" on linux
   clock data
   clock settle
   expect tree has "mobile-module-inbox"
-  tap "mobile-module-inbox" drag 0 40 over 200
+  tap "module-header" drag 0 40 over 200
   clock +200
   clock settle
   expect tree has "mobile-module-inbox"
@@ -110,7 +118,7 @@ test "dismisses module immediately on pan when reduced motion is enabled" on lin
   clock data
   clock settle
   expect tree has "mobile-module-inbox"
-  tap "mobile-module-inbox" drag 0 260 over 80
+  tap "module-header" drag 0 260 over 80
   clock data
   expect tree has "mobile-hub"
   expect tree missing "mobile-module-inbox"

@@ -4,11 +4,21 @@
 // What app.ts writes, in brief (the declarations follow): `sources: TypeScriptSources` has one
 // function per source, given its arguments as an array (then store, storage, native) and
 // answering its shape, or a Promise of it.
+//   createTask: (args: [string, string, number, number]) => TaskMutationReply
+//   loadInboxTasks: (args: [boolean]) => InboxSnapshot
 //   loadUiState: (args: []) => UiState
+//   reorderTask: (args: [string, string | null, number]) => TaskMutationReply
+//   restoreTask: (args: [string, string, number | null, number]) => TaskMutationReply
 //   saveActiveRoute: (args: [string, number]) => SaveReply
-// The shapes. None is exported: name one by its source, `type UiState = Result<'loadUiState'>`.
+//   setTaskStatus: (args: [string, string, number]) => TaskMutationReply
+//   softDeleteTask: (args: [string, number]) => TaskMutationReply
+//   updateTask: (args: [string, string, string, number]) => TaskMutationReply
+// The shapes. None is exported: name one by its source, `type TaskMutationReply = Result<'createTask'>`.
 //   UiState = { activeRoute: string; hasSaved: boolean }
 //   SaveReply = { ok: boolean }
+//   TaskItem = { id: string; title: string; notes: string; status: string; sortOrder: number; completedAt: number | null; createdAt: number; updatedAt: number }
+//   InboxSnapshot = { tasks: TaskItem[]; pendingCount: number; loggedCount: number }
+//   TaskMutationReply = { ok: boolean; taskId: string; error: string }
 
 /** Storage capabilities supplied by the host. Import these types; there are
  * no ambient fs/sqlite globals and importing a type conveys no authority. */
@@ -256,20 +266,37 @@ type T3 = { "ok": T1; };
 type T4 = number;
 type T5 = { "epochAtZero": T4; };
 type T6 = { "width": T4; "height": T4; "prefersReducedMotion": T1; };
-type T7 = { };
-type T8 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T7; "fragment": T0; };
-type T9 = T8[];
-type T10 = { "name": T0; "stack": T9; };
-type T11 = T10[];
-type T12 = { "tab": T0; "tabs": T11; "next": T4; };
-type T13 = T3 | null;
+type T7 = { "epochAtZero": T4; "seed": T4; };
+type T8 = T4 | null;
+type T9 = { "id": T0; "title": T0; "notes": T0; "status": T0; "sortOrder": T4; "completedAt": T8; "createdAt": T4; "updatedAt": T4; };
+type T10 = T9[];
+type T11 = { "tasks": T10; "pendingCount": T4; "loggedCount": T4; };
+type T12 = { "ok": T1; "taskId": T0; "error": T0; };
+type T13 = { };
+type T14 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T13; "fragment": T0; };
+type T15 = T14[];
+type T16 = { "name": T0; "stack": T15; };
+type T17 = T16[];
+type T18 = { "tab": T0; "tabs": T17; "next": T4; };
+type T19 = T0 | null;
+type T20 = T3 | null;
+type T21 = T12 | null;
+type T22 = { "key": T0; "shiftKey": T1; "ctrlKey": T1; "altKey": T1; "metaKey": T1; "code": T0; "repeat": T1; "isComposing": T1; };
+type T23 = T9 | null;
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "saveActiveRoute";
+export type MutationSource = "createTask" | "reorderTask" | "restoreTask" | "saveActiveRoute" | "setTaskStatus" | "softDeleteTask" | "updateTask";
 
 export interface SourceMap {
+  "createTask": { args: [T0, T0, T4, T4]; result: T12 };
+  "loadInboxTasks": { args: [T1]; result: T11 };
   "loadUiState": { args: []; result: T2 };
+  "reorderTask": { args: [T0, T19, T4]; result: T12 };
+  "restoreTask": { args: [T0, T0, T8, T4]; result: T12 };
   "saveActiveRoute": { args: [T0, T4]; result: T3 };
+  "setTaskStatus": { args: [T0, T0, T4]; result: T12 };
+  "softDeleteTask": { args: [T0, T4]; result: T12 };
+  "updateTask": { args: [T0, T0, T0, T4]; result: T12 };
 }
 
 export type Source = keyof SourceMap;

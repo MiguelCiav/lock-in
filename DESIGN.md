@@ -146,8 +146,8 @@ El espaciado sigue una **escala estricta de base `4px` / `8px`**, adaptando la e
 - **Escritorio Linux (ancho ≥ `720px`):** Disposición de **dos paneles** con barra lateral fija (`236px`) para vistas inteligentes (`bandeja`, `hoy`, `próximo`, `registro`), grupos colapsables y listas personalizadas, más área principal fluida con margen horizontal de `24px`. En vistas detalle o edición dividida se activa `navigationSplit="split"`.
 - **Android (móvil estrecho, `< 720px` / `360dp`–`430dp`):** Navegación minimalista dirigida por gestos basada en **Hub + hoja modal a pantalla completa** (sin barra de pestañas inferior, eliminando cromo persistente en pantalla), preservando estrictamente la geometría recta (`0px`/`2px`) de *Turquesa Terminal*:
   - **Ruta base (`hub` / Dashboard):** Barra superior con ícono de búsqueda (`1.375rem` en botón `48×48` sin borde sobre `surface.card`) a la izquierda y ajustes a la derecha (sin avatar ni cromo de cuenta, estrictamente local-first); fila de **4 botones cuadrados (`2px`, altura `64`) de solo ícono** con `aria-label` obligatorio (`bandeja`, `hoy`, `próximo`, `registro`) y símbolo ampliado a **`1.625rem`**, que aplican la **excepción de borde** (comparten `surface.page` como fondo con borde `1px solid line.hairline`); cuadrícula de **listas del usuario** en tarjetas `2px` sin borde sobre `surface.card` con ícono (`1.375rem`), nombre y contador numérico tabular de tareas pendientes; y un único **FAB `+` (`56×56`, `2px`, símbolo `1.5rem`) centrado abajo** para crear una nueva lista.
-  - **Vista de módulo / lista (hoja a pantalla completa sobre el Hub):** La app abre directamente en `bandeja` presentada sobre el Hub mediante `navigationPresentation="fullscreen"`, `navigationBar="none"`, `background-color="transparent"` y áreas seguras con `var(--exact-safe-area-inset-*)`. Tocar cualquier vista inteligente o tarjeta de lista en el Hub desliza el módulo hacia arriba (`::view-transition-new`, `cubic-bezier(0.2, 0, 0, 1)`); **arrastrar o lanzar hacia abajo (`pan` + `panrelease` + `-exact-spring` + `-exact-translate-velocity`)** preserva la velocidad del dedo hasta el borde inferior sin pausas intermedias y revela el Hub debajo, mientras que el gesto **Atrás** del sistema o el botón `←` cierran con `::view-transition-old`.
-  - **Estructura interna del módulo:** Cabecera centrada (botón de retorno, ícono `1.375rem`, título en minúsculas con cursor `_` estático, contador sutil de pendientes y botón de menú `...`), estado vacío minimalista (`[ ]`) y un único **FAB `+` (`56×56`, `2px`, símbolo `1.5rem`) centrado abajo** para crear tareas, con soporte de **pulsación larga (`contextPopover` / `contextmenu`)** para acciones secundarias (como crear encabezados u opciones del elemento).
+  - **Vista de módulo / lista (hoja a pantalla completa sobre el Hub):** La app abre directamente en `bandeja` presentada sobre el Hub mediante `navigationPresentation="fullscreen"`, `navigationBar="none"`, `background-color="transparent"` y áreas seguras con `var(--exact-safe-area-inset-*)`. Tocar cualquier vista inteligente o tarjeta de lista en el Hub desliza el módulo hacia arriba (`::view-transition-new`, `cubic-bezier(0.2, 0, 0, 1)`); **arrastrar o lanzar hacia abajo desde la cabecera fijada o el estado vacío (`pan` + `panrelease` + `-exact-spring` + `-exact-translate-velocity`)** preserva la velocidad del dedo hasta el borde inferior sin pausas intermedias y revela el Hub debajo, manteniendo libre el desplazamiento vertical y el reordenamiento por arrastre de la lista de tareas, mientras que el gesto **Atrás** del sistema o el menú `⋮` → `volver al hub` cierran con `::view-transition-old`.
+  - **Estructura interna del módulo:** Cabecera centrada fijada como zona de arrastre (`module-header`, sin botón `←`: ícono `1.375rem`, título en minúsculas con cursor `_` estático, contador tabular de pendientes y botón de menú `⋮` centrado debajo), lista virtualizada de tareas o estado vacío minimalista (`[ ]`) y un único **FAB `+` (`56×56`, `2px`, símbolo `1.5rem`) centrado abajo** sobre pie opaco (junto al snackbar temporal `deshacer`) para crear tareas mediante el diálogo `task-editor`, con **pulsación larga (`contextPopover` / `contextmenu`)** en filas para acciones secundarias (`editar`, `completar`/`reabrir`, `cancelar`, `eliminar`).
 - **Áreas seguras e insets:** Exact gestiona los bordes del sistema (`edges`), el teclado virtual y las barras nativas; nunca se codifican paddings fijos para la barra de estado o gestos.
 - **Anchos escalables:** Todo contenedor de texto evita `width` o `max-width` fijos en `px` que recorten contenido al aumentar el tamaño de fuente (`lower-text-px-width`), prefiriendo `flex=1` con `min-width=0` o cotas en `rem`.
 
@@ -278,13 +278,13 @@ components:
     textColor: "{colors.on-primary}"
     typography: "{typography.label-lg}"
     rounded: "{rounded.sm}"
-    padding: "{spacing.md}"
+    padding: "8px 18px"
   button-secondary:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.on-surface}"
     typography: "{typography.label-lg}"
     rounded: "{rounded.sm}"
-    padding: "{spacing.md}"
+    padding: "8px 18px"
   button-destructive:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.error}"
@@ -330,7 +330,7 @@ components:
     textColor: "{colors.on-primary}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.sm}"
-    padding: "{spacing.md}"
+    padding: "6px 14px"
   task-editor-sheet:
     backgroundColor: "{colors.dark.surface}"
     textColor: "{colors.dark.on-surface}"

@@ -1,7 +1,7 @@
 # Rigor — Core Tasks Persistence & Functional Inbox (`bandeja`)
 
 *   **Author:** Miguel Ciavato
-*   **Status:** Proposed
+*   **Status:** Implemented (Linux verified; physical Android USB pending)
 *   **Date:** 2026-12-07
 
 --------------------------------------------------------------------------------

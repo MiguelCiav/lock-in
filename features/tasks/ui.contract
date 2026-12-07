@@ -1,0 +1,669 @@
+shape TaskClock
+  epochAtZero: number
+  seed: number
+
+shape TaskItem
+  id: string
+  title: string
+  notes: string
+  status: string
+  sortOrder: number
+  completedAt: option<number>
+  createdAt: number
+  updatedAt: number
+
+shape InboxSnapshot
+  tasks: TaskItem[]
+  pendingCount: number
+  loggedCount: number
+
+shape TaskMutationReply
+  ok: bool
+  taskId: string
+  error: string
+
+component TaskRow
+  props
+    task: TaskItem
+    isWide: bool
+    onToggleCheck: action
+    onEdit: action
+    onAim: action
+
+  view
+    column width="100%" box-sizing="border-box" padding-bottom=(isWide ? 0 : 8)
+      row width="100%" box-sizing="border-box" align-items="center" gap=8
+        padding=(isWide ? "8px 4px" : "6px 8px")
+        background-color=(isWide ? "transparent" : "surface.card")
+        border-radius=(isWide ? 0 : 2)
+        border-bottom=(isWide ? "1px solid line.hairline" : "none")
+        contextmenu=onAim(task.id)
+        testId=`task-row-${task.id}`
+
+        button appearance="none" role="checkbox"
+          aria-checked=(task.status == "completed")
+          aria-label=(task.status == "pending" ? `completar ${task.title}` : `reabrir ${task.title}`)
+          press=onToggleCheck(task) testId=`task-check-${task.id}`
+          width=(isWide ? 44 : 48) height=(isWide ? 44 : 48) flex-shrink=0
+          display="flex" align-items="center" justify-content="center"
+          background-color="transparent" border-radius=0
+          column width=18 height=18 border-radius=0
+            display="flex" align-items="center" justify-content="center"
+            background-color=(task.status == "completed" ? "brand.fill" : "transparent")
+            border=(task.status == "completed" ? "1px solid brand.fill" : "1px solid border.checkbox")
+            if task.status == "completed"
+              image "symbol:checkmark" font-size="0.75rem" color="ink.on-brand" aria-hidden=true
+            else if task.status == "canceled"
+              image "symbol:close" font-size="0.75rem" color="text.muted" aria-hidden=true
+
+        column flex=1 min-width=0
+          button appearance="none" press=onEdit(task) testId=`task-edit-${task.id}`
+            width="100%" box-sizing="border-box" min-height=(isWide ? 44 : 48)
+            display="flex" flex-direction="column" justify-content="center" align-items="flex-start" gap=2
+            padding="6px 4px" background-color="transparent" text-align="start"
+            text task.title width="100%" font-size="0.9375rem" line-height=1.55
+              color=(task.status == "pending" ? "text.primary" : "text.muted")
+              text-decoration-line=(task.status == "pending" ? "none" : "line-through")
+            if task.notes != ""
+              text task.notes width="100%" font-size="0.8125rem" line-height=1.4
+                color="text.muted"
+                overflow="hidden" white-space="nowrap" text-overflow="ellipsis"
+
+        if task.status == "pending"
+          box reorderFor="inbox-list" touch-action="none"
+            aria-label=`reordenar ${task.title}` testId=`task-grip-${task.id}`
+            width=(isWide ? 44 : 48) height=(isWide ? 44 : 48) flex-shrink=0
+            display="flex" align-items="center" justify-content="center"
+            border-radius=2 background-color="transparent"
+            image "symbol:reorder" font-size="1.125rem" color="text.muted" aria-hidden=true
+
+component TaskEditorDialog
+  props
+    isWide: bool
+    editingTaskId: string
+    draftTitle: string
+    draftNotes: string
+    shownError: string
+    pendingSave: bool
+    onTitleInput: action
+    onNotesInput: action
+    onNotesKey: action
+    onSave: action
+    onClose: action
+    onCancel: action
+
+  view
+    dialog id="task-editor" testId="task-editor" closedby="any" cancel=onCancel
+      background-color="surface.page" border-top="2px solid accent.text" border-radius=2
+      padding=16 width=(isWide ? "32rem" : "calc(100% - 32px)")
+      max-width="calc(100% - 32px)" box-sizing="border-box"
+      column width="100%" gap=12
+        text (editingTaskId == "" ? "nueva tarea" : "editar tarea") role="heading" aria-level=2
+          font-size="1rem" font-weight=700 color="text.primary"
+        column width="100%" gap=8
+          input appearance="none" id="task-title-input" testId="task-title-input"
+            value=draftTitle input=onTitleInput submit=onSave
+            placeholder="título de la tarea" aria-label="título de la tarea"
+            width="100%" box-sizing="border-box" padding="10px 12px"
+            font-size="0.9375rem" border-radius=2
+            background-color="surface.card" color="text.primary"
+            border="1px solid line.hairline"
+            ::placeholder
+              color="text.muted"
+          textarea appearance="none" id="task-notes-input" testId="task-notes-input"
+            value=draftNotes input=onNotesInput key=onNotesKey
+            placeholder="notas (opcional)" aria-label="notas" rows=3
+            width="100%" box-sizing="border-box" padding="10px 12px"
+            font-size="0.875rem" border-radius=2
+            background-color="surface.card" color="text.primary"
+            border="1px solid line.hairline"
+            ::placeholder
+              color="text.muted"
+        if shownError != ""
+          text shownError font-size="0.8125rem" color="status.overdue" testId="task-editor-error"
+        row width="100%" justify-content="flex-end" align-items="center" gap=8
+          button appearance="none" press=onClose testId="task-cancel-btn"
+            min-height=38 padding="8px 18px" -exact-hit-slop="5px 0px" border-radius=2
+            background-color="surface.card" color="text.muted"
+            display="flex" align-items="center" justify-content="center"
+            text "cancelar" font-size="0.8125rem" font-weight=700
+          button appearance="none" press=onSave testId="task-save-btn"
+            min-height=38 padding="8px 18px" -exact-hit-slop="5px 0px" border-radius=2
+            background-color="brand.fill" color="ink.on-brand"
+            display="flex" align-items="center" justify-content="center"
+            text (pendingSave ? "guardando…" : "guardar") font-size="0.8125rem" font-weight=700
+
+component TaskActionsDialog
+  props
+    isWide: bool
+    aimedTitle: string
+    aimedStatus: string
+    onEdit: action
+    onToggle: action
+    onCancelTask: action
+    onDelete: action
+
+  view
+    dialog id="task-row-menu" testId="task-row-menu" closedby="any"
+      background-color="surface.page" border-top="2px solid accent.text" border-radius=2
+      padding=14 width=(isWide ? "22rem" : "calc(100% - 32px)")
+      max-width="calc(100% - 32px)" box-sizing="border-box"
+      column width="100%" gap=8
+        if aimedTitle != ""
+          column width="100%" padding-bottom=8 border-bottom="1px solid line.hairline"
+            text aimedTitle width="100%" font-size="0.875rem" font-weight=700
+              color="text.primary" overflow="hidden" white-space="nowrap" text-overflow="ellipsis"
+        button appearance="none" press=onEdit testId="task-menu-edit"
+          width="100%" box-sizing="border-box" min-height=40 padding="8px 12px"
+          -exact-hit-slop="4px 0px" border-radius=2
+          background-color="surface.card" color="text.primary"
+          display="flex" align-items="center" gap=10 text-align="start"
+          image "symbol:pencil" font-size="1rem" color="accent.text" aria-hidden=true
+          text "editar" font-size="0.875rem"
+        button appearance="none" press=onToggle testId="task-menu-toggle"
+          width="100%" box-sizing="border-box" min-height=40 padding="8px 12px"
+          -exact-hit-slop="4px 0px" border-radius=2
+          background-color="surface.card" color="text.primary"
+          display="flex" align-items="center" gap=10 text-align="start"
+          image (aimedStatus == "pending" ? "symbol:checkmark" : "symbol:refresh")
+            font-size="1rem" color="accent.text" aria-hidden=true
+          text (aimedStatus == "pending" ? "completar" : "reabrir") font-size="0.875rem"
+        if aimedStatus == "pending"
+          button appearance="none" press=onCancelTask testId="task-menu-cancel"
+            width="100%" box-sizing="border-box" min-height=40 padding="8px 12px"
+            -exact-hit-slop="4px 0px" border-radius=2
+            background-color="surface.card" color="text.primary"
+            display="flex" align-items="center" gap=10 text-align="start"
+            image "symbol:close" font-size="1rem" color="text.muted" aria-hidden=true
+            text "cancelar" font-size="0.875rem"
+        button appearance="none" press=onDelete testId="task-menu-delete"
+          width="100%" box-sizing="border-box" min-height=40 padding="8px 12px"
+          -exact-hit-slop="4px 0px" border-radius=2
+          background-color="surface.card" color="status.overdue"
+          display="flex" align-items="center" gap=10 text-align="start"
+          image "symbol:delete" font-size="1rem" color="status.overdue" aria-hidden=true
+          text "eliminar" font-size="0.875rem" font-weight=700
+
+component UndoSnackbar
+  props
+    isWide: bool
+    undoMessage: string
+    hasUndo: bool
+    errorText: string
+    onUndo: action
+
+  view
+    if hasUndo or errorText != ""
+      row role="status" testId="undo-snackbar"
+        width="100%" box-sizing="border-box" align-items="center" justify-content="space-between" gap=12
+        padding="6px 14px" border-radius=2
+        background-color=(hasUndo ? "brand.fill" : "surface.page")
+        border=(hasUndo ? "none" : "1px solid line.hairline")
+        text (hasUndo ? undoMessage : errorText) flex=1 min-width=0
+          font-size="0.8125rem" color=(hasUndo ? "ink.on-brand" : "status.overdue")
+          testId="undo-message"
+        if hasUndo
+          button appearance="none" press=onUndo testId="undo-btn"
+            min-height=32 padding="4px 8px" -exact-hit-slop="8px 6px" border-radius=2
+            background-color="transparent" color="ink.on-brand"
+            display="flex" align-items="center" justify-content="center"
+            text "deshacer" font-size="0.8125rem" font-weight=700 text-decoration-line="underline"
+
+component InboxView
+  props
+    isWide: bool
+    onDismiss: action
+    onPan: action
+    onPanRelease: action
+
+  state showLogged = false
+  state editingTaskId = ""
+  state draftTitle = ""
+  state draftNotes = ""
+  state editorError = ""
+  state editorAttempted = false
+  state aimedTaskId = ""
+  state pendingUndoTaskId = ""
+  state pendingUndoMessage = ""
+  state pendingUndoPrevStatus = ""
+  state pendingUndoPrevCompletedAt: option<number> = none
+  state pendingUndoTriggerHaptic = false
+  state pendingDeleteTaskId = ""
+  state pendingDeletePrevStatus = ""
+  state pendingDeletePrevCompletedAt: option<number> = none
+  state undoTaskId = ""
+  state undoMessage = ""
+  state undoPrevStatus = ""
+  state undoPrevCompletedAt: option<number> = none
+  state undoToken = 0
+  state snackbarError = ""
+  state statusAttempted = false
+  state deleteAttempted = false
+  state restoreAttempted = false
+  state reorderAttempted = false
+
+  resource inboxTasks = loadInboxTasks(showLogged) as shape InboxSnapshot else empty()
+  resource clock = exactTime() as shape TaskClock else empty()
+
+  mutation taskCreated as shape TaskMutationReply queue refreshes inboxTasks then afterCreate
+  mutation taskUpdated as shape TaskMutationReply refreshes inboxTasks then afterUpdate
+  mutation taskStatusSet as shape TaskMutationReply refreshes inboxTasks then afterStatusSet
+  mutation taskDeleted as shape TaskMutationReply refreshes inboxTasks then afterDelete
+  mutation taskRestored as shape TaskMutationReply refreshes inboxTasks then afterRestore
+  mutation taskReordered as shape TaskMutationReply refreshes inboxTasks then afterReorder
+
+  derive pendingCount = inboxTasks.pendingCount
+  derive countLabel = `${pendingCount} ${pendingCount == 1 ? "pendiente" : "pendientes"}`
+  derive visibleTasks = inboxTasks.tasks
+  derive aimedTask = first(visibleTasks.filter(t => t.id == aimedTaskId))
+  derive aimedTitle = match aimedTask { case some(t) => t.title, case none => "" }
+  derive aimedStatus = match aimedTask { case some(t) => t.status, case none => "pending" }
+  derive pendingSave = editingTaskId == "" ? pending(taskCreated) : pending(taskUpdated)
+  derive mutationSaveFailed = editorAttempted and (editingTaskId == "" ? failed(taskCreated) : failed(taskUpdated))
+  derive shownEditorError = pendingSave ? "" : mutationSaveFailed ? "no se pudo guardar · reintentar" : editorError
+  derive nonEditorFailed = (statusAttempted and failed(taskStatusSet)) or (deleteAttempted and failed(taskDeleted)) or (restoreAttempted and failed(taskRestored)) or (reorderAttempted and failed(taskReordered))
+  derive activeSnackbarError = snackbarError != "" ? snackbarError : (nonEditorFailed ? "no se pudo guardar · reintentar" : "")
+  derive hasUndo = undoTaskId != ""
+
+  task hideUndo when (undoTaskId != "" or snackbarError != "") key=undoToken
+    after(4000, clearSnackbar)
+
+  action clearSnackbar
+    undoTaskId = ""
+    undoMessage = ""
+    undoPrevStatus = ""
+    undoPrevCompletedAt = none
+    snackbarError = ""
+
+  action toggleShowLogged
+    showLogged = not showLogged
+
+  action openCreate
+    editingTaskId = ""
+    draftTitle = ""
+    draftNotes = ""
+    editorError = ""
+    editorAttempted = false
+    showModal("task-editor")
+    focus("task-title-input")
+
+  action openEdit(task: TaskItem)
+    editingTaskId = task.id
+    draftTitle = task.title
+    draftNotes = task.notes
+    editorError = ""
+    editorAttempted = false
+    showModal("task-editor")
+    focus("task-title-input")
+
+  action closeEditor
+    editorError = ""
+    editorAttempted = false
+    close("task-editor")
+
+  action onEditorCancel
+    editorError = ""
+    editorAttempted = false
+
+  action editTitle(v: string)
+    draftTitle = v
+    if editorError != ""
+      editorError = ""
+
+  action editNotes(v: string)
+    draftNotes = v
+
+  action onNotesKey(k: string, e: KeyboardEvent)
+    if (e.ctrlKey or e.metaKey) and k == "Enter"
+      preventDefault()
+      saveTask()
+
+  action saveTask
+    let trimmed = draftTitle.trim()
+    if trimmed == ""
+      editorError = "escribe un título"
+      focus("task-title-input")
+    else
+      let nowMs = clock.epochAtZero + performanceNow()
+      editorError = ""
+      editorAttempted = true
+      if editingTaskId == ""
+        send taskCreated = createTask(trimmed, draftNotes.trim(), nowMs, clock.seed)
+      else
+        send taskUpdated = updateTask(editingTaskId, trimmed, draftNotes.trim(), nowMs)
+
+  action afterCreate
+    let ok = match taskCreated { case some(r) => r.ok, case none => false }
+    if ok
+      draftTitle = ""
+      draftNotes = ""
+      editorError = ""
+      editorAttempted = false
+      focus("task-title-input")
+    else
+      editorError = "no se pudo guardar · reintentar"
+
+  action afterUpdate
+    let ok = match taskUpdated { case some(r) => r.ok, case none => false }
+    if ok
+      editingTaskId = ""
+      draftTitle = ""
+      draftNotes = ""
+      editorError = ""
+      editorAttempted = false
+      close("task-editor")
+    else
+      editorError = "no se pudo guardar · reintentar"
+
+  action aimTask(id: string)
+    aimedTaskId = id
+    showModal("task-row-menu")
+
+  action toggleTaskCheck(task: TaskItem)
+    let nowMs = clock.epochAtZero + performanceNow()
+    let nextStatus = task.status == "pending" ? "completed" : "pending"
+    statusAttempted = true
+    snackbarError = ""
+    if nextStatus == "completed"
+      pendingUndoTaskId = task.id
+      pendingUndoMessage = "tarea completada"
+      pendingUndoPrevStatus = task.status
+      pendingUndoPrevCompletedAt = task.completedAt
+      pendingUndoTriggerHaptic = true
+    else
+      pendingUndoTaskId = ""
+      pendingUndoMessage = ""
+      pendingUndoPrevStatus = ""
+      pendingUndoPrevCompletedAt = none
+      pendingUndoTriggerHaptic = false
+      if undoTaskId == task.id
+        undoTaskId = ""
+        undoMessage = ""
+        undoPrevStatus = ""
+        undoPrevCompletedAt = none
+    send taskStatusSet = setTaskStatus(task.id, nextStatus, nowMs)
+
+  action cancelTask(task: TaskItem)
+    if task.status == "pending"
+      let nowMs = clock.epochAtZero + performanceNow()
+      statusAttempted = true
+      snackbarError = ""
+      pendingUndoTaskId = task.id
+      pendingUndoMessage = "tarea cancelada"
+      pendingUndoPrevStatus = task.status
+      pendingUndoPrevCompletedAt = task.completedAt
+      pendingUndoTriggerHaptic = false
+      send taskStatusSet = setTaskStatus(task.id, "canceled", nowMs)
+
+  action afterStatusSet
+    let ok = match taskStatusSet { case some(r) => r.ok, case none => false }
+    let err = match taskStatusSet { case some(r) => r.error, case none => "" }
+    if ok
+      statusAttempted = false
+      if pendingUndoTaskId != "" and pendingUndoMessage != ""
+        undoTaskId = pendingUndoTaskId
+        undoMessage = pendingUndoMessage
+        undoPrevStatus = pendingUndoPrevStatus
+        undoPrevCompletedAt = pendingUndoPrevCompletedAt
+        undoToken = undoToken + 1
+        if pendingUndoTriggerHaptic and not isWide
+          haptic("success")
+      pendingUndoTaskId = ""
+      pendingUndoMessage = ""
+      pendingUndoPrevStatus = ""
+      pendingUndoPrevCompletedAt = none
+      pendingUndoTriggerHaptic = false
+    else
+      pendingUndoTaskId = ""
+      pendingUndoMessage = ""
+      pendingUndoPrevStatus = ""
+      pendingUndoPrevCompletedAt = none
+      pendingUndoTriggerHaptic = false
+      undoTaskId = ""
+      undoMessage = ""
+      snackbarError = err != "" ? err : "no se pudo guardar · reintentar"
+      undoToken = undoToken + 1
+
+  action deleteTask(task: TaskItem)
+    let nowMs = clock.epochAtZero + performanceNow()
+    deleteAttempted = true
+    snackbarError = ""
+    pendingDeleteTaskId = task.id
+    pendingDeletePrevStatus = task.status
+    pendingDeletePrevCompletedAt = task.completedAt
+    send taskDeleted = softDeleteTask(task.id, nowMs)
+
+  action afterDelete
+    let ok = match taskDeleted { case some(r) => r.ok, case none => false }
+    let err = match taskDeleted { case some(r) => r.error, case none => "" }
+    if ok
+      deleteAttempted = false
+      if pendingDeleteTaskId != ""
+        undoTaskId = pendingDeleteTaskId
+        undoMessage = "tarea eliminada"
+        undoPrevStatus = pendingDeletePrevStatus
+        undoPrevCompletedAt = pendingDeletePrevCompletedAt
+        undoToken = undoToken + 1
+      pendingDeleteTaskId = ""
+      pendingDeletePrevStatus = ""
+      pendingDeletePrevCompletedAt = none
+    else
+      pendingDeleteTaskId = ""
+      pendingDeletePrevStatus = ""
+      pendingDeletePrevCompletedAt = none
+      undoTaskId = ""
+      undoMessage = ""
+      snackbarError = err != "" ? err : "no se pudo guardar · reintentar"
+      undoToken = undoToken + 1
+
+  action editAimed
+    close("task-row-menu")
+    match aimedTask
+      case some(t)
+        openEdit(t)
+      case none
+        editorError = ""
+
+  action toggleAimedCheck
+    close("task-row-menu")
+    match aimedTask
+      case some(t)
+        toggleTaskCheck(t)
+      case none
+        snackbarError = ""
+
+  action cancelAimed
+    close("task-row-menu")
+    match aimedTask
+      case some(t)
+        cancelTask(t)
+      case none
+        snackbarError = ""
+
+  action deleteAimed
+    close("task-row-menu")
+    match aimedTask
+      case some(t)
+        deleteTask(t)
+      case none
+        snackbarError = ""
+
+  action triggerUndo
+    if undoTaskId != ""
+      let nowMs = clock.epochAtZero + performanceNow()
+      let targetId = undoTaskId
+      let prevStatus = undoPrevStatus
+      let prevCompletedAt = undoPrevCompletedAt
+      undoTaskId = ""
+      undoMessage = ""
+      undoPrevStatus = ""
+      undoPrevCompletedAt = none
+      snackbarError = ""
+      restoreAttempted = true
+      send taskRestored = restoreTask(targetId, prevStatus, prevCompletedAt, nowMs)
+
+  action afterRestore
+    let ok = match taskRestored { case some(r) => r.ok, case none => false }
+    let err = match taskRestored { case some(r) => r.error, case none => "" }
+    if ok
+      restoreAttempted = false
+    else
+      snackbarError = err != "" ? err : "no se pudo deshacer"
+      undoToken = undoToken + 1
+
+  action dropTask(draggedId: string, beforeId: option<string>)
+    let nowMs = clock.epochAtZero + performanceNow()
+    reorderAttempted = true
+    snackbarError = ""
+    send taskReordered = reorderTask(draggedId, beforeId, nowMs)
+
+  action afterReorder
+    let ok = match taskReordered { case some(r) => r.ok, case none => false }
+    let err = match taskReordered { case some(r) => r.error, case none => "" }
+    if ok
+      reorderAttempted = false
+    else
+      undoTaskId = ""
+      undoMessage = ""
+      snackbarError = err != "" ? err : "no se pudo reordenar"
+      undoToken = undoToken + 1
+
+  view
+    column flex=1 min-height=0 width="100%" display="flex" flex-direction="column"
+      gap=(isWide ? 16 : 12) testId="inbox-view"
+      if isWide
+        row width="100%" align-items="center" justify-content="space-between" gap=12
+          row align-items="baseline" gap=12
+            row align-items="baseline" gap=2
+              text "bandeja" role="heading" aria-level=1
+                font-size="1.6rem" font-weight=700 color="text.primary" testId="view-title"
+              text "_" font-size="1.6rem" font-weight=700 color="accent.text" aria-hidden=true
+            text countLabel font-size="0.75rem" color="text.muted" font-variant-numeric="tabular-nums"
+              testId="inbox-pending-count"
+
+          row align-items="center" gap=8
+            button appearance="none" popovertarget="inbox-menu-desktop" aria-label="opciones" testId="inbox-menu-btn"
+              width=44 height=44 border-radius=2 background-color="surface.card" color="text.muted"
+              display="flex" align-items="center" justify-content="center"
+              image "symbol:ellipsis" font-size="1.25rem" aria-hidden=true
+            button appearance="none" press=openCreate testId="inbox-add-btn"
+              min-height=44 padding="8px 14px" border-radius=2
+              background-color="brand.fill" color="ink.on-brand"
+              display="flex" align-items="center" gap=8
+              image "symbol:add" font-size="1.125rem" aria-hidden=true
+              text "añadir tarea" font-size="0.8125rem" font-weight=700
+
+        if visibleTasks.length == 0
+          column flex=1 min-height=0 width="100%" box-sizing="border-box" justify-content="center" align-items="center" gap=12
+            background-color="surface.card" border-radius=2 padding=24 testId="empty-state"
+            text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
+            text (current(inboxTasks) ? "bandeja vacía · sin tareas pendientes" : "sincronizando…")
+              font-size="0.9375rem" color="text.muted" text-align="center"
+        else
+          list id="inbox-list" appearance="none" virtualized=true reorderdrop=dropTask
+            flex=1 min-height=0 width="100%" overflow-x="hidden" testId="inbox-list"
+            for t in visibleTasks key=t.id
+              TaskRow(
+                task=t,
+                isWide=true,
+                onToggleCheck=toggleTaskCheck,
+                onEdit=openEdit,
+                onAim=aimTask
+              )
+
+        UndoSnackbar(
+          isWide=true,
+          undoMessage=undoMessage,
+          hasUndo=hasUndo,
+          errorText=activeSnackbarError,
+          onUndo=triggerUndo
+        )
+
+        column id="inbox-menu-desktop" popover="auto" role="menu"
+          background-color="surface.card" border-radius=2
+          button press=toggleShowLogged popovertarget="inbox-menu-desktop" popovertargetaction="hide" testId="inbox-toggle-logged"
+            image "symbol:checkmark" aria-hidden=true
+            text (showLogged ? "ocultar completadas" : "mostrar completadas")
+      else
+        column width="100%" align-items="center" gap=4 padding-top=8
+          pan=onPan panrelease=onPanRelease touch-action="pan-x" testId="module-header"
+          row align-items="center" justify-content="center" gap=8
+            image "symbol:mail" font-size="1.375rem" aria-hidden=true color="accent.text"
+            row align-items="baseline" gap=2
+              text "bandeja" role="heading" aria-level=1
+                font-size="1.25rem" font-weight=700 color="text.primary" testId="view-title"
+              text "_" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
+          text countLabel font-size="0.75rem" color="text.muted" font-variant-numeric="tabular-nums"
+            testId="module-count"
+          button appearance="none" popovertarget="module-menu-inbox" aria-label="opciones" testId="module-menu-btn"
+            width=48 height=48 border-radius=2 background-color="transparent" color="text.muted"
+            display="flex" align-items="center" justify-content="center"
+            image "symbol:ellipsis" font-size="1.375rem" aria-hidden=true
+
+        if visibleTasks.length == 0
+          column flex=1 min-height=0 width="100%" box-sizing="border-box" justify-content="center" align-items="center" gap=12
+            background-color="surface.card" border-radius=2 padding=20
+            pan=onPan panrelease=onPanRelease touch-action="pan-x" testId="empty-state"
+            text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
+            text (current(inboxTasks) ? "bandeja vacía · sin tareas pendientes" : "sincronizando…")
+              font-size="0.9375rem" color="text.muted" text-align="center"
+        else
+          list id="inbox-list" appearance="none" virtualized=true reorderdrop=dropTask
+            flex=1 min-height=0 width="100%" overflow-x="hidden" testId="inbox-list"
+            for t in visibleTasks key=t.id
+              TaskRow(
+                task=t,
+                isWide=false,
+                onToggleCheck=toggleTaskCheck,
+                onEdit=openEdit,
+                onAim=aimTask
+              )
+
+        column width="100%" gap=8 padding-top=8 padding-bottom=12 background-color="surface.page"
+          UndoSnackbar(
+            isWide=false,
+            undoMessage=undoMessage,
+            hasUndo=hasUndo,
+            errorText=activeSnackbarError,
+            onUndo=triggerUndo
+          )
+          row width="100%" justify-content="center"
+            button appearance="none" press=openCreate
+              aria-label="añadir tarea" testId="module-fab-add"
+              width=56 height=56 border-radius=2 background-color="brand.fill" color="ink.on-brand"
+              display="flex" align-items="center" justify-content="center"
+              image "symbol:add" font-size="1.5rem" aria-hidden=true
+
+        column id="module-menu-inbox" popover="auto" role="menu"
+          background-color="surface.card" border-radius=2
+          button press=toggleShowLogged popovertarget="module-menu-inbox" popovertargetaction="hide" testId="inbox-toggle-logged"
+            image "symbol:checkmark" aria-hidden=true
+            text (showLogged ? "ocultar completadas" : "mostrar completadas")
+          button press=onDismiss popovertarget="module-menu-inbox" popovertargetaction="hide" testId="module-menu-hub"
+            image "symbol:back" aria-hidden=true
+            text "volver al hub"
+
+      TaskActionsDialog(
+        isWide=isWide,
+        aimedTitle=aimedTitle,
+        aimedStatus=aimedStatus,
+        onEdit=editAimed,
+        onToggle=toggleAimedCheck,
+        onCancelTask=cancelAimed,
+        onDelete=deleteAimed
+      )
+
+      TaskEditorDialog(
+        isWide=isWide,
+        editingTaskId=editingTaskId,
+        draftTitle=draftTitle,
+        draftNotes=draftNotes,
+        shownError=shownEditorError,
+        pendingSave=pendingSave,
+        onTitleInput=editTitle,
+        onNotesInput=editNotes,
+        onNotesKey=onNotesKey,
+        onSave=saveTask,
+        onClose=closeEditor,
+        onCancel=onEditorCancel
+      )

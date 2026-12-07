@@ -1,3 +1,5 @@
+use InboxView from "../tasks/ui.contract"
+
 shape UiState
   activeRoute: string
   hasSaved: bool
@@ -99,18 +101,19 @@ component ModuleSheet
       padding-left="calc(16px + var(--exact-safe-area-inset-left))"
       padding-right="calc(16px + var(--exact-safe-area-inset-right))"
       gap=16
-      touch-action="pan-x"
-      pan=onPan panrelease=onPanRelease
       translate=`0px ${round(dragY)}px`
       -exact-translate-velocity=(released ? releaseVelocity : none)
       transition=(dragging or still ? "none" : (dismissing ? "translate -exact-spring(280, 34, 1)" : "translate -exact-spring(380, 38, 1)"))
-      row width="100%" align-items="center" justify-content="space-between" padding-top=8
-        button appearance="none" press=onDismiss aria-label="volver al hub" testId="module-dismiss"
-          width=48 height=48 border-radius=2 background-color="transparent" color="text.muted"
-          display="flex" align-items="center" justify-content="center"
-          image "symbol:back" font-size="1.375rem" aria-hidden=true
-
-        column flex=1 min-width=0 align-items="center" gap=2
+      if route == "inbox"
+        InboxView(
+          isWide=false,
+          onDismiss=onDismiss,
+          onPan=onPan,
+          onPanRelease=onPanRelease
+        )
+      else
+        column width="100%" align-items="center" gap=4 padding-top=8
+          pan=onPan panrelease=onPanRelease touch-action="pan-x" testId="module-header"
           row align-items="center" justify-content="center" gap=8
             image routeSymbol(route) font-size="1.375rem" aria-hidden=true color="accent.text"
             row align-items="baseline" gap=2
@@ -118,36 +121,35 @@ component ModuleSheet
                 font-size="1.25rem" font-weight=700 color="text.primary" testId="view-title"
               text "_" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
           text "0 pendientes" font-size="0.75rem" color="text.muted" font-variant-numeric="tabular-nums" testId="module-count"
+          button appearance="none" popovertarget=`module-menu-${route}` aria-label="opciones" testId="module-menu-btn"
+            width=48 height=48 border-radius=2 background-color="transparent" color="text.muted"
+            display="flex" align-items="center" justify-content="center"
+            image "symbol:ellipsis" font-size="1.375rem" aria-hidden=true
 
-        button appearance="none" popovertarget=`module-menu-${route}` aria-label="opciones" testId="module-menu-btn"
-          width=48 height=48 border-radius=2 background-color="transparent" color="text.muted"
-          display="flex" align-items="center" justify-content="center"
-          image "symbol:ellipsis" font-size="1.375rem" aria-hidden=true
+        column flex=1 min-height=0 justify-content="center" align-items="center" gap=12
+          background-color="surface.card" border-radius=2
+          padding=20 pan=onPan panrelease=onPanRelease touch-action="pan-x" testId="empty-state"
+          text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
+          text routeEmptyCopy(route) font-size="0.9375rem" color="text.muted" text-align="center"
+          if statusNotice != ""
+            text statusNotice font-size="0.75rem" color="accent.text" testId="module-status"
 
-      column flex=1 min-height=0 justify-content="center" align-items="center" gap=12
-        background-color="surface.card" border-radius=2
-        padding=20 testId="empty-state"
-        text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
-        text routeEmptyCopy(route) font-size="0.9375rem" color="text.muted" text-align="center"
-        if statusNotice != ""
-          text statusNotice font-size="0.75rem" color="accent.text" testId="module-status"
+        row width="100%" justify-content="center" padding-top=8 padding-bottom=12
+          button appearance="none" press=onNotify("añadir tarea") contextPopover=`fab-menu-${route}`
+            aria-label="añadir tarea" testId="module-fab-add"
+            width=56 height=56 border-radius=2 background-color="brand.fill" color="ink.on-brand"
+            display="flex" align-items="center" justify-content="center"
+            image "symbol:add" font-size="1.5rem" aria-hidden=true
 
-      row width="100%" justify-content="center" padding-top=8 padding-bottom=12
-        button appearance="none" press=onNotify("añadir tarea") contextPopover=`fab-menu-${route}`
-          aria-label="añadir tarea" testId="module-fab-add"
-          width=56 height=56 border-radius=2 background-color="brand.fill" color="ink.on-brand"
-          display="flex" align-items="center" justify-content="center"
-          image "symbol:add" font-size="1.5rem" aria-hidden=true
+        column id=`module-menu-${route}` popover="auto" role="menu"
+          button press=onDismiss popovertarget=`module-menu-${route}` popovertargetaction="hide" testId="module-menu-hub"
+            text "volver al hub"
 
-      column id=`module-menu-${route}` popover="auto" role="menu"
-        button press=onDismiss testId="module-menu-hub"
-          text "volver al hub"
-
-      column id=`fab-menu-${route}` popover="auto" role="menu"
-        button press=onNotify("añadir tarea") testId="fab-menu-task"
-          text "añadir tarea"
-        button press=onNotify("añadir encabezado") testId="fab-menu-heading"
-          text "añadir encabezado"
+        column id=`fab-menu-${route}` popover="auto" role="menu"
+          button press=onNotify("añadir tarea") popovertarget=`fab-menu-${route}` popovertargetaction="hide" testId="fab-menu-task"
+            text "añadir tarea"
+          button press=onNotify("añadir encabezado") popovertarget=`fab-menu-${route}` popovertargetaction="hide" testId="fab-menu-heading"
+            text "añadir encabezado"
 
 component Shell
   props
@@ -213,13 +215,19 @@ component Shell
   action notifyAction(label: string)
     statusNotice = label
 
+  action noopPan(dx: number, dy: number)
+    statusNotice = statusNotice
+
+  action noopPanRelease(vx: number, vy: number)
+    statusNotice = statusNotice
+
   view
     main width="100%" height="100%" navigationKey=`${top(nav).id}` navigate=onFollow
       accent-color="AccentColor" background-color="surface.page" color="text.primary"
       font-family="family.mono" display="flex" flex-direction="column"
       if isWide
         row flex=1 min-height=0 width="100%"
-          column width="14.75rem" height="100%" background-color="surface.sidebar"
+          column width="14.75rem" height="100%" box-sizing="border-box" background-color="surface.sidebar"
             border-right="1px solid line.hairline" padding=16 gap=8 testId="sidebar"
             row align-items="center" gap=6 padding-bottom=12
               text "rigor" font-weight=700 font-size="1rem" color="text.primary"
@@ -268,17 +276,25 @@ component Shell
               image "symbol:list" aria-hidden=true
               text "listas" font-size="0.875rem" font-weight=(desktopRoute == "lists" ? 700 : 400)
 
-          column flex=1 min-width=0 height="100%" padding=24 gap=20
-            row align-items="baseline" gap=2
-              text routeTitle(desktopRoute) role="heading" aria-level=1
-                font-size="1.6rem" font-weight=700 color="text.primary" testId="view-title"
-              text "_" font-size="1.6rem" font-weight=700 color="accent.text" aria-hidden=true
+          column flex=1 min-width=0 height="100%" box-sizing="border-box" padding=24 gap=20
+            if desktopRoute == "inbox"
+              InboxView(
+                isWide=true,
+                onDismiss=dismissToHub,
+                onPan=noopPan,
+                onPanRelease=noopPanRelease
+              )
+            else
+              row align-items="baseline" gap=2
+                text routeTitle(desktopRoute) role="heading" aria-level=1
+                  font-size="1.6rem" font-weight=700 color="text.primary" testId="view-title"
+                text "_" font-size="1.6rem" font-weight=700 color="accent.text" aria-hidden=true
 
-            column flex=1 min-height=0 justify-content="center" align-items="center" gap=12
-              background-color="surface.card" border-radius=2
-              padding=24 testId="empty-state"
-              text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
-              text routeEmptyCopy(desktopRoute) font-size="0.9375rem" color="text.muted"
+              column flex=1 min-height=0 justify-content="center" align-items="center" gap=12
+                background-color="surface.card" border-radius=2
+                padding=24 testId="empty-state"
+                text "[ ]" font-size="1.25rem" font-weight=700 color="accent.text" aria-hidden=true
+                text routeEmptyCopy(desktopRoute) font-size="0.9375rem" color="text.muted"
       else
         for e in stack(nav) key=e.id
           if e.name == "hub"
