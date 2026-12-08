@@ -4,7 +4,9 @@ import { createUuidV7, deriveUuidV7Entropy } from '../../core/domain/id.ts';
 import {
   applyTaskReorderToList,
   isTaskStatus,
+  normalizeTaskIds,
   normalizeTaskTitle,
+  planBatchReopenSortOrders,
   planTaskReorder,
   SORT_GAP,
 } from '../../core/domain/tasks.ts';
@@ -60,8 +62,9 @@ export const tasksSources: Pick<
   | 'createTask'
   | 'updateTask'
   | 'setTaskStatus'
-  | 'softDeleteTask'
-  | 'restoreTask'
+  | 'setTasksStatus'
+  | 'softDeleteTasks'
+  | 'restoreTasks'
   | 'reorderTask'
 > = {
   loadInboxTasks: async ([includeLogged], _store, storage) => {
@@ -216,58 +219,6 @@ export const tasksSources: Pick<
     }
   },
 
-  softDeleteTask: async ([taskId, nowMs], _store, storage) => {
-    const ts = normalizeTimestamp(nowMs);
-    try {
-      const db = await openAppDb(storage, ts);
-      const res = await db.execute(
-        `UPDATE tasks
-         SET deleted_at = ?, updated_at = ?
-         WHERE id = ? AND deleted_at IS NULL`,
-        [ts, ts, taskId],
-      );
-      if (getChanges(res) === 0) {
-        return failReply(taskId, 'tarea no encontrada');
-      }
-      return { ok: true, taskId, error: '' };
-    } catch {
-      return failReply(taskId, 'no se pudo eliminar la tarea');
-    }
-  },
-
-  restoreTask: async (
-    [taskId, prevStatus, prevCompletedAt, nowMs],
-    _store,
-    storage,
-  ) => {
-    if (!isTaskStatus(prevStatus)) {
-      return failReply(taskId, 'estado inválido para deshacer');
-    }
-    const ts = normalizeTimestamp(nowMs);
-    const safeCompletedAt =
-      prevStatus === 'completed'
-        ? prevCompletedAt !== null && Number.isFinite(prevCompletedAt)
-          ? Math.trunc(prevCompletedAt)
-          : ts
-        : null;
-
-    try {
-      const db = await openAppDb(storage, ts);
-      const res = await db.execute(
-        `UPDATE tasks
-         SET status = ?, completed_at = ?, deleted_at = NULL, updated_at = ?
-         WHERE id = ?`,
-        [prevStatus, safeCompletedAt, ts, taskId],
-      );
-      if (getChanges(res) === 0) {
-        return failReply(taskId, 'tarea no encontrada');
-      }
-      return { ok: true, taskId, error: '' };
-    } catch {
-      return failReply(taskId, 'no se pudo deshacer');
-    }
-  },
-
   reorderTask: async ([taskId, beforeTaskId, nowMs], _store, storage) => {
     const ts = normalizeTimestamp(nowMs);
     try {
@@ -307,6 +258,127 @@ export const tasksSources: Pick<
       return { ok: true, taskId, error: '' };
     } catch {
       return failReply(taskId, 'no se pudo reordenar');
+    }
+  },
+
+  setTasksStatus: async ([taskIds, status, nowMs], _store, storage) => {
+    if (!isTaskStatus(status)) {
+      return failReply('', 'estado de tarea inválido');
+    }
+    const ids = normalizeTaskIds(taskIds);
+    if (ids.length === 0) {
+      return failReply('', 'sin tareas seleccionadas');
+    }
+    const ts = normalizeTimestamp(nowMs);
+
+    try {
+      const db = await openAppDb(storage, ts);
+      if (status === 'completed') {
+        await db.transaction(
+          ids.map((id) => ({
+            sql: `UPDATE tasks
+                  SET status = 'completed', completed_at = ?, updated_at = ?
+                  WHERE id = ? AND deleted_at IS NULL`,
+            params: [ts, ts, id],
+          })),
+        );
+      } else if (status === 'pending') {
+        const maxRes = await db.query(
+          `SELECT COALESCE(MAX(sort_order), 0)
+           FROM tasks
+           WHERE list_id IS NULL AND status = 'pending' AND deleted_at IS NULL`,
+        );
+        const baseMax = Number(maxRes.rows[0]?.[0] ?? 0);
+        const planned = planBatchReopenSortOrders(baseMax, ids);
+        await db.transaction(
+          planned.map((entry) => ({
+            sql: `UPDATE tasks
+                  SET status = 'pending',
+                      completed_at = NULL,
+                      sort_order = CASE
+                        WHEN status = 'pending' THEN sort_order
+                        ELSE ?
+                      END,
+                      updated_at = ?
+                  WHERE id = ? AND deleted_at IS NULL`,
+            params: [entry.sortOrder, ts, entry.id],
+          })),
+        );
+      } else {
+        await db.transaction(
+          ids.map((id) => ({
+            sql: `UPDATE tasks
+                  SET status = ?, completed_at = NULL, updated_at = ?
+                  WHERE id = ? AND deleted_at IS NULL`,
+            params: [status, ts, id],
+          })),
+        );
+      }
+      return { ok: true, taskId: ids[0], error: '' };
+    } catch {
+      return failReply(ids[0], 'no se pudieron actualizar las tareas');
+    }
+  },
+
+  softDeleteTasks: async ([taskIds, nowMs], _store, storage) => {
+    const ids = normalizeTaskIds(taskIds);
+    if (ids.length === 0) {
+      return failReply('', 'sin tareas seleccionadas');
+    }
+    const ts = normalizeTimestamp(nowMs);
+
+    try {
+      const db = await openAppDb(storage, ts);
+      await db.transaction(
+        ids.map((id) => ({
+          sql: `UPDATE tasks
+                SET deleted_at = ?, updated_at = ?
+                WHERE id = ? AND deleted_at IS NULL`,
+          params: [ts, ts, id],
+        })),
+      );
+      return { ok: true, taskId: ids[0], error: '' };
+    } catch {
+      return failReply(ids[0], 'no se pudieron eliminar las tareas');
+    }
+  },
+
+  restoreTasks: async ([items, nowMs], _store, storage) => {
+    const ts = normalizeTimestamp(nowMs);
+    const valid = items
+      .map((item) => ({
+        id: typeof item.id === 'string' ? item.id.trim() : '',
+        prevStatus: item.status,
+        prevCompletedAt: item.completedAt,
+      }))
+      .filter((item) => item.id.length > 0 && isTaskStatus(item.prevStatus));
+
+    if (valid.length === 0) {
+      return failReply('', 'sin tareas para deshacer');
+    }
+
+    try {
+      const db = await openAppDb(storage, ts);
+      await db.transaction(
+        valid.map((item) => {
+          const safeCompletedAt =
+            item.prevStatus === 'completed'
+              ? item.prevCompletedAt !== null &&
+                Number.isFinite(item.prevCompletedAt)
+                ? Math.trunc(item.prevCompletedAt)
+                : ts
+              : null;
+          return {
+            sql: `UPDATE tasks
+                  SET status = ?, completed_at = ?, deleted_at = NULL, updated_at = ?
+                  WHERE id = ?`,
+            params: [item.prevStatus, safeCompletedAt, ts, item.id],
+          };
+        }),
+      );
+      return { ok: true, taskId: valid[0].id, error: '' };
+    } catch {
+      return failReply(valid[0].id, 'no se pudo deshacer');
     }
   },
 };

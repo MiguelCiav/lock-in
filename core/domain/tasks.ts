@@ -178,3 +178,34 @@ export function applyTaskReorderToList<
 
   return [...nextPending, ...logged];
 }
+
+/** Trims, filters empty values, and deduplicates task IDs preserving order. */
+export function normalizeTaskIds(ids: ReadonlyArray<string>): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of ids) {
+    const id = typeof raw === 'string' ? raw.trim() : '';
+    if (id.length > 0 && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+/**
+ * Assigns distinct gapped sort orders for a batch of tasks being reopened to
+ * `pending` so no two tasks collide on the same `sort_order`.
+ */
+export function planBatchReopenSortOrders(
+  baseMaxSortOrder: number,
+  taskIds: ReadonlyArray<string>,
+): Array<{ id: string; sortOrder: number }> {
+  const safeBase = Number.isFinite(baseMaxSortOrder)
+    ? Math.trunc(baseMaxSortOrder)
+    : 0;
+  return normalizeTaskIds(taskIds).map((id, index) => ({
+    id,
+    sortOrder: safeBase + (index + 1) * SORT_GAP,
+  }));
+}

@@ -118,7 +118,7 @@ test "completes, undoes, and toggles logged items to reopen"
   clock data
   expect text "inbox-list" == "revisar PRcomprar café"
 
-test "cancels and soft-deletes via context menu with shared undo and tombstone exclusion"
+test "multi-selects via contextmenu, runs bulk cancel/delete with batch undo, and exposes more menu"
   size 1024x700
   clock data
   tap "nav-inbox"
@@ -131,53 +131,106 @@ test "cancels and soft-deletes via context menu with shared undo and tombstone e
   type "task-title-input" "tarea B"
   tap "task-save-btn"
   clock data
+  type "task-title-input" "tarea C"
+  tap "task-save-btn"
+  clock data
   tap "task-cancel-btn"
   clock settle
 
   tap "tarea A" contextmenu
   clock settle
-  expect tree has "task-row-menu"
-  expect tree has "task-menu-cancel"
-  tap "task-menu-cancel"
+  expect tree has "bulk-selection-bar"
+  expect text "selection-count" == "1 seleccionada"
+  tap "bulk-today-btn"
+  expect text "undo-message" == "hoy disponible en la siguiente fase"
+  expect tree missing "undo-btn"
+  tap "bulk-move-btn"
+  expect text "undo-message" == "listas disponibles en la siguiente fase"
+  expect tree missing "undo-btn"
+
+  tap "seleccionar tarea B"
+  clock settle
+  expect text "selection-count" == "2 seleccionadas"
+  tap "deseleccionar tarea B"
+  clock settle
+  expect text "selection-count" == "1 seleccionada"
+  tap "tarea B"
+  clock settle
+  expect text "selection-count" == "2 seleccionadas"
+  tap "bulk-cancel-btn"
   clock data
+  expect tree missing "bulk-selection-bar"
   expect text "inbox-pending-count" == "1 pendiente"
-  expect text "inbox-list" == "tarea B"
+  expect text "inbox-list" == "tarea C"
   expect tree has "undo-snackbar"
-  expect text "undo-message" == "tarea cancelada"
+  expect text "undo-message" == "2 tareas canceladas"
 
   tap "undo-btn"
   clock data
-  expect text "inbox-pending-count" == "2 pendientes"
-  expect text "inbox-list" == "tarea Atarea B"
+  expect text "inbox-pending-count" == "3 pendientes"
+  expect text "inbox-list" == "tarea Atarea Btarea C"
 
   tap "tarea A" contextmenu
   clock settle
-  tap "task-menu-cancel"
-  clock data
-  tap "inbox-menu-btn"
+  tap "bulk-more-btn"
   clock settle
-  tap "inbox-toggle-logged"
+  expect tree has "bulk-menu-edit"
+  tap "bulk-menu-edit"
+  clock settle
+  expect tree has "task-editor"
+  expect text "task-title-input" == "tarea A"
+  type "task-title-input" "tarea A editada"
+  tap "task-save-btn"
   clock data
-  expect text "inbox-list" == "tarea Btarea A"
+  clock settle
+  expect text "inbox-list" == "tarea A editadatarea Btarea C"
 
-  tap "tarea B" contextmenu
+  tap "tarea A editada" contextmenu
   clock settle
-  tap "task-menu-delete"
+  tap "bulk-more-btn"
+  clock settle
+  tap "bulk-menu-select-all"
+  clock settle
+  expect text "selection-count" == "3 seleccionadas"
+  tap "bulk-more-btn"
+  clock settle
+  expect tree missing "bulk-menu-edit"
+  tap "bulk-menu-toggle"
   clock data
   expect text "inbox-pending-count" == "0 pendientes"
-  expect text "inbox-list" == "tarea A"
+  expect text "undo-message" == "3 tareas completadas"
+  tap "undo-btn"
+  clock data
+  expect text "inbox-pending-count" == "3 pendientes"
+
+  tap "tarea A editada" contextmenu
+  clock settle
+  tap "bulk-more-btn"
+  clock settle
+  tap "bulk-menu-clear"
+  clock settle
+  expect tree missing "bulk-selection-bar"
+
+  tap "tarea A editada" contextmenu
+  clock settle
+  tap "tarea B"
+  clock settle
+  tap "bulk-delete-btn"
+  clock data
+  expect text "inbox-pending-count" == "1 pendiente"
+  expect text "inbox-list" == "tarea C"
   expect tree has "undo-snackbar"
-  expect text "undo-message" == "tarea eliminada"
+  expect text "undo-message" == "2 tareas eliminadas"
 
   reload
   clock data
-  expect text "inbox-pending-count" == "0 pendientes"
-  expect tree has "empty-state"
+  expect text "inbox-pending-count" == "1 pendiente"
+  expect text "inbox-list" == "tarea C"
   tap "inbox-menu-btn"
   clock settle
   tap "inbox-toggle-logged"
   clock data
-  expect text "inbox-list" == "tarea A"
+  expect text "inbox-list" == "tarea C"
 
 test "reorders pending tasks manually and persists order across reload"
   size 1024x700
@@ -222,6 +275,13 @@ test "narrow bandeja creates tasks, completes with undo, and dismisses via heade
 
   tap "module-fab-add"
   clock settle
+  expect tree has "task-editor"
+  tap "task-editor-backdrop"
+  clock settle
+  expect tree missing "task-editor"
+
+  tap "module-fab-add"
+  clock settle
   type "task-title-input" "móvil uno"
   tap "task-save-btn"
   clock data
@@ -229,6 +289,15 @@ test "narrow bandeja creates tasks, completes with undo, and dismisses via heade
   clock settle
   expect text "module-count" == "1 pendiente"
   expect text "inbox-list" == "móvil uno"
+
+  tap "móvil uno" contextmenu
+  clock settle
+  expect tree has "bulk-selection-bar"
+  expect tree missing "module-fab-add"
+  tap "selection-exit-btn"
+  clock settle
+  expect tree missing "bulk-selection-bar"
+  expect tree has "module-fab-add"
 
   tap "completar móvil uno"
   clock data
@@ -290,9 +359,11 @@ test "validates empty title, preserves draft on mutation failures, and hides can
   clock data
   tap "fallo temporal" contextmenu
   clock settle
-  expect tree has "task-row-menu"
-  expect tree missing "task-menu-cancel"
-  expect text "task-menu-toggle" == "reabrir"
+  expect tree has "bulk-selection-bar"
+  expect tree missing "bulk-cancel-btn"
+  tap "bulk-more-btn"
+  clock settle
+  expect text "bulk-menu-toggle" == "reabrir"
 
 test "android bandeja captures, completes with undo, and dismisses via header pan" on android
   clock data

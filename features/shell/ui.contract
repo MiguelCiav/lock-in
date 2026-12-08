@@ -13,6 +13,7 @@ shape Clock
 shape Viewport
   width: number
   height: number
+  keyboardHeight: number
   prefersReducedMotion: bool
 
 keyframes module-enter
@@ -50,6 +51,7 @@ component ModuleSheet
     route: string
     visitId: string
     viewportHeight: number
+    keyboardHeight: number
     still: bool
     statusNotice: string
     onDismiss: action
@@ -94,7 +96,7 @@ component ModuleSheet
     after(220, completeGestureDismiss)
 
   view
-    column flex=1 min-height=0 background-color="surface.page"
+    column position="relative" flex=1 min-height=0 background-color="surface.page"
       box-sizing="border-box"
       padding-top="var(--exact-safe-area-inset-top)"
       padding-bottom="var(--exact-safe-area-inset-bottom)"
@@ -107,6 +109,8 @@ component ModuleSheet
       if route == "inbox"
         InboxView(
           isWide=false,
+          keyboardHeight=keyboardHeight,
+          still=still,
           onDismiss=onDismiss,
           onPan=onPan,
           onPanRelease=onPanRelease
@@ -280,6 +284,8 @@ component Shell
             if desktopRoute == "inbox"
               InboxView(
                 isWide=true,
+                keyboardHeight=0,
+                still=still,
                 onDismiss=dismissToHub,
                 onPan=noopPan,
                 onPanRelease=noopPanRelease
@@ -381,6 +387,7 @@ component Shell
                 route=e.name,
                 visitId=`${e.id}`,
                 viewportHeight=viewport.height,
+                keyboardHeight=viewport.keyboardHeight,
                 still=still,
                 statusNotice=statusNotice,
                 onDismiss=dismissToHub,

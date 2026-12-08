@@ -8,10 +8,11 @@
 //   loadInboxTasks: (args: [boolean]) => InboxSnapshot
 //   loadUiState: (args: []) => UiState
 //   reorderTask: (args: [string, string | null, number]) => TaskMutationReply
-//   restoreTask: (args: [string, string, number | null, number]) => TaskMutationReply
+//   restoreTasks: (args: [TaskItem[], number]) => TaskMutationReply
 //   saveActiveRoute: (args: [string, number]) => SaveReply
 //   setTaskStatus: (args: [string, string, number]) => TaskMutationReply
-//   softDeleteTask: (args: [string, number]) => TaskMutationReply
+//   setTasksStatus: (args: [string[], string, number]) => TaskMutationReply
+//   softDeleteTasks: (args: [string[], number]) => TaskMutationReply
 //   updateTask: (args: [string, string, string, number]) => TaskMutationReply
 // The shapes. None is exported: name one by its source, `type TaskMutationReply = Result<'createTask'>`.
 //   UiState = { activeRoute: string; hasSaved: boolean }
@@ -265,7 +266,7 @@ type T2 = { "activeRoute": T0; "hasSaved": T1; };
 type T3 = { "ok": T1; };
 type T4 = number;
 type T5 = { "epochAtZero": T4; };
-type T6 = { "width": T4; "height": T4; "prefersReducedMotion": T1; };
+type T6 = { "width": T4; "height": T4; "keyboardHeight": T4; "prefersReducedMotion": T1; };
 type T7 = { "epochAtZero": T4; "seed": T4; };
 type T8 = T4 | null;
 type T9 = { "id": T0; "title": T0; "notes": T0; "status": T0; "sortOrder": T4; "completedAt": T8; "createdAt": T4; "updatedAt": T4; };
@@ -278,24 +279,25 @@ type T15 = T14[];
 type T16 = { "name": T0; "stack": T15; };
 type T17 = T16[];
 type T18 = { "tab": T0; "tabs": T17; "next": T4; };
-type T19 = T0 | null;
-type T20 = T3 | null;
-type T21 = T12 | null;
-type T22 = { "key": T0; "shiftKey": T1; "ctrlKey": T1; "altKey": T1; "metaKey": T1; "code": T0; "repeat": T1; "isComposing": T1; };
-type T23 = T9 | null;
+type T19 = T0[];
+type T20 = T0 | null;
+type T21 = T3 | null;
+type T22 = T12 | null;
+type T23 = { "key": T0; "shiftKey": T1; "ctrlKey": T1; "altKey": T1; "metaKey": T1; "code": T0; "repeat": T1; "isComposing": T1; };
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "createTask" | "reorderTask" | "restoreTask" | "saveActiveRoute" | "setTaskStatus" | "softDeleteTask" | "updateTask";
+export type MutationSource = "createTask" | "reorderTask" | "restoreTasks" | "saveActiveRoute" | "setTaskStatus" | "setTasksStatus" | "softDeleteTasks" | "updateTask";
 
 export interface SourceMap {
   "createTask": { args: [T0, T0, T4, T4]; result: T12 };
   "loadInboxTasks": { args: [T1]; result: T11 };
   "loadUiState": { args: []; result: T2 };
-  "reorderTask": { args: [T0, T19, T4]; result: T12 };
-  "restoreTask": { args: [T0, T0, T8, T4]; result: T12 };
+  "reorderTask": { args: [T0, T20, T4]; result: T12 };
+  "restoreTasks": { args: [T10, T4]; result: T12 };
   "saveActiveRoute": { args: [T0, T4]; result: T3 };
   "setTaskStatus": { args: [T0, T0, T4]; result: T12 };
-  "softDeleteTask": { args: [T0, T4]; result: T12 };
+  "setTasksStatus": { args: [T19, T0, T4]; result: T12 };
+  "softDeleteTasks": { args: [T19, T4]; result: T12 };
   "updateTask": { args: [T0, T0, T0, T4]; result: T12 };
 }
 
@@ -372,7 +374,7 @@ export type TypeScriptSource = Source;
 export type TypeScriptSources = Pick<Sources, TypeScriptSource>;
 export type TypeScriptAnswer = <S extends TypeScriptSource>(source: S, args: Args<S>, store: Store, storage: Storage, native?: NativeModule | null) => Result<S> | Promise<Result<S>>;
 /** A colour token of the app's design, by its name (LLP 1121 D12). */
-export type ColorToken = "AccentColor" | "brand.fill" | "ink.on-brand" | "accent.text" | "surface.page" | "surface.card" | "surface.bar" | "surface.sidebar" | "line.hairline" | "border.checkbox" | "text.primary" | "text.muted" | "status.overdue" | "status.warn";
+export type ColorToken = "AccentColor" | "brand.fill" | "ink.on-brand" | "accent.text" | "surface.page" | "surface.card" | "surface.bar" | "surface.sidebar" | "surface.scrim" | "line.hairline" | "border.checkbox" | "text.primary" | "text.muted" | "status.overdue" | "status.warn";
 /** A family token of the app's design, by its name (LLP 1121 D12). */
 export type FamilyToken = "family.mono";
 /** An image, by the URL or asset an `image` node's `src` takes (LLP 1056 D9). */

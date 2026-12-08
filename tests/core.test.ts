@@ -14,7 +14,9 @@ import {
 import {
   applyTaskReorderToList,
   isTaskStatus,
+  normalizeTaskIds,
   normalizeTaskTitle,
+  planBatchReopenSortOrders,
   planTaskReorder,
   SORT_GAP,
   TASK_STATUSES,
@@ -226,6 +228,17 @@ describe('core/domain/tasks', () => {
     expect(
       applyTaskReorderToList(list, 'a', null)?.map((t) => t.id),
     ).toEqual(['b', 'c', 'a', 'd']);
+  });
+
+  test('normalizeTaskIds deduplicates/trims and planBatchReopenSortOrders spaces reopened tasks', () => {
+    expect(normalizeTaskIds(['  a ', '', 'b', 'a', '  '])).toEqual(['a', 'b']);
+    expect(planBatchReopenSortOrders(2048, ['x', 'y', 'x', ''])).toEqual([
+      { id: 'x', sortOrder: 3072 },
+      { id: 'y', sortOrder: 4096 },
+    ]);
+    expect(planBatchReopenSortOrders(Number.NaN, ['only'])).toEqual([
+      { id: 'only', sortOrder: 1024 },
+    ]);
   });
 });
 

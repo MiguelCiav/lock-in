@@ -14,6 +14,7 @@ theme
   surface.card    = light-dark(#FAFDFD, #101719)
   surface.bar     = light-dark(#E5EFEF, #0C1214)
   surface.sidebar = light-dark(#E5EFEF, #0B1012)
+  surface.scrim   = light-dark(#0A141666, #0000008C)
   line.hairline   = light-dark(#C4D6D6, #1E2B2E)
   border.checkbox = light-dark(#526B6E, #567073)
   text.primary    = light-dark(#0A1416, #E1F0EF)  pair=surface.page
