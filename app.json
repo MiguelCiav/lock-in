@@ -5,7 +5,23 @@
   "id": "com.rigor.app",
   "start_url": "/",
   "display": "standalone",
+  "background_color": "#080D0E",
+  "theme_color": "#006B66",
   "userInterfaceStyle": "dark",
+  "icons": [
+    {
+      "src": "assets/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-monochrome.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "monochrome"
+    }
+  ],
   "app": {
     "id": "com.rigor.app",
     "name": "Rigor"
@@ -19,7 +35,9 @@
         "minHeight": 500
       }
     },
-    "android": {}
+    "android": {
+      "iconBackgroundColor": "#080D0E"
+    }
   },
   "deploy": {
     "store": {
