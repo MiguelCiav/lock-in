@@ -1,8 +1,10 @@
 # Rigor — Core Tasks Persistence & Functional Inbox (`bandeja`)
 
 *   **Author:** Miguel Ciavato
-*   **Status:** Implemented (Linux verified; physical Android USB pending)
+*   **Status:** Implemented (superseded in part by [`inbox-multiselect-and-editor-polish.md`](./inbox-multiselect-and-editor-polish.md))
 *   **Date:** 2026-12-07
+
+> **Post-Implementation Evolution Note:** Following initial implementation and on-device Android verification, synchronous `overlay` reorder handling (`tasksOverlay` in [`features/tasks/data.ts`](../../features/tasks/data.ts) / `export const overlay` in [`app.ts`](../../app.ts)) was added, and [`inbox-multiselect-and-editor-polish.md`](./inbox-multiselect-and-editor-polish.md) superseded `task-row-menu` (`softDeleteTask` / `restoreTask`), single-slot `undoTaskId`, and mobile `<dialog>` editor presentation with multi-select (`BulkSelectionBar`, `setTasksStatus`, `softDeleteTasks`, `restoreTasks`) and a titleless keyboard-synchronized bottom editor.
 
 --------------------------------------------------------------------------------
 
@@ -353,7 +355,7 @@ Implementation is divided into **4 incremental phases**, each leaving the reposi
           updatedAt: number
 
         shape InboxSnapshot
-          tasks: list<TaskItem>
+          tasks: TaskItem[]
           pendingCount: number
           loggedCount: number
 
